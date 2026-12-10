@@ -1,0 +1,26 @@
+# vscode
+.vscode 
+
+# intellij
+*.iml
+.idea
+
+# saves-in-progress
+.~lock*
+
+# npm
+node_modules
+
+# generated files
+dist
+build
+
+# exclude sourcemaps
+*.map
+
+# obsidian
+data.json
+
+# mac
+.DS_Store
+

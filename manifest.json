@@ -1,0 +1,10 @@
+{
+	"id": "mempal",
+	"name": "MemPal",
+	"version": "1.0.0",
+	"minAppVersion": "1.10.6",
+	"description": "Manage the MemPal knowledge management system and static site generator.",
+	"author": "Jenner Hanni",
+	"authorUrl": "https://jennerhanni.net",
+	"isDesktopOnly": true
+}

@@ -1,3 +1,4 @@
-# obsidian-mempal
+# MemPal Obsidian Plugin
 
-MemPal Knowledge Management System plugin for the Obsidian Markdown editor
+This is a personal plugin used to manage the MemPal Knowledge Management System in the Obsidian Markdown editor. 
+

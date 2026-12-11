@@ -16,6 +16,8 @@ import {
 	Plugin,
 } from 'obsidian';
 import {
+  loadSettings,
+  saveSettings,
   openSettings,
 	DEFAULT_SETTINGS,
 	type MemPalSettings,
@@ -36,7 +38,7 @@ export default class MemPal extends Plugin {
 	 * is disabled.
 	 */
 	 async onload() {
-		await this.loadSettings();
+		await loadSettings(this);
 
 		// This creates an icon in the left ribbon.
 		this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
@@ -112,22 +114,6 @@ export default class MemPal extends Plugin {
 	 */
 	 onunload() {}
 
-	/**
-	 * Loads the saved settings, filling in a default for every value that
-	 * has not been saved yet.
-	 */
-	async loadSettings() {
-		this.settings = Object.assign(
-			{},
-			DEFAULT_SETTINGS,
-			(await this.loadData()) as Partial<MemPalSettings>,
-		);
-	}
-
-	/** Saves the current settings to the plugin's `data.json`. */
-	async saveSettings() {
-		await this.saveData(this.settings);
-	}
 }
 
 /** A modal that shows a short message, opened by the sample commands. */

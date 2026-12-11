@@ -29,6 +29,20 @@ export async function openSettings(plugin: MemPal):Promise<void>
 	setting.openTabById('mempal');
 }
 
+/** Loads the saved settings, filling in defaults if necessary. */
+export async function loadSettings(plugin: MemPal) {
+  plugin.settings = Object.assign(
+    {},
+    DEFAULT_SETTINGS,
+    (await plugin.loadData()) as Partial<MemPalSettings>,
+  );
+}
+
+/** Saves the current settings to the plugin's `data.json`. */
+export async function saveSettings(plugin: MemPal) {
+  await plugin.saveData(plugin.settings);
+}
+
 /** The plugin's tab in the Obsidian settings window. */
 export class MemPalSettingTab extends PluginSettingTab {
 	plugin: MemPal;
@@ -53,7 +67,7 @@ export class MemPalSettingTab extends PluginSettingTab {
 					.setValue(this.plugin.settings.mySetting)
 					.onChange(async (value) => {
 						this.plugin.settings.mySetting = value;
-						await this.plugin.saveSettings();
+						await saveSettings(this.plugin);
 					}),
 			);
 	}

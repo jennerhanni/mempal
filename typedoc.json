@@ -1,0 +1,18 @@
+{
+  "entryPoints": ["src"],
+  "entryPointStrategy": "expand",
+  "tsconfig": "tsconfig.json",
+  "plugin": ["typedoc-plugin-markdown"],
+  "out": "docs",
+  "cleanOutputDir": true,
+  "externalSymbolLinkMappings": {
+    "obsidian": {
+      "addIcon": "https://docs.obsidian.md/Reference/TypeScript+API/addIcon",
+      "Workspace.updateOptions": "#"
+    },
+    "typescript": {
+      "setInterval": "#",
+      "window.setInterval": "#"
+    }
+  }
+}

@@ -24,7 +24,8 @@
   "main": "dist/main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs",
-    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production"
+    "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "docs": "npx typedoc src/main.ts"
   },
   "dependencies": {
     "ejs": "^7.0.2"
@@ -34,7 +35,9 @@
     "@types/node": "^26.6.11",
     "builtin-modules": "^5.5.0",
     "esbuild": "^0.28.2",
-    "typescript": "^7.0.2"
+    "typedoc": "^0.28.20",
+    "typedoc-plugin-markdown": "^4.14.1",
+    "typescript": "~5.8.3"
   },
   "allowScripts": {
     "esbuild": true

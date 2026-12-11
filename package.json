@@ -25,19 +25,28 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "version": "node version-bump.mjs && git add manifest.json versions.json",
+    "lint": "eslint .",
     "docs": "npx typedoc src/main.ts"
   },
   "dependencies": {
     "ejs": "^7.0.2"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/ejs": "^3.1.5",
     "@types/node": "^26.6.11",
     "builtin-modules": "^5.5.0",
     "esbuild": "^0.28.2",
+    "eslint": "10.14.0",
+    "eslint-plugin-obsidianmd": "^0.4.0",
+    "globals": "^17.6.0",
+    "jiti": "^2.6.1",
+    "obsidian": "^1.16.0",
     "typedoc": "^0.28.20",
     "typedoc-plugin-markdown": "^4.14.1",
-    "typescript": "~5.8.3"
+    "typescript": "~5.8.3",
+    "typescript-eslint": "^8.59.1"
   },
   "allowScripts": {
     "esbuild": true

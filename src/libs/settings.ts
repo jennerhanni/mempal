@@ -1,0 +1,53 @@
+/*
+ * MemPal Plugin for Obsidian
+ * Copyright (c) 2026 Jenner Hanni
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Licensed under the GNU General Public License v3.0.
+ * See the LICENSE file in the repository root.
+*/
+
+import { App, PluginSettingTab, Setting } from 'obsidian';
+import MemPal from '../main.js';
+
+/** Defines the full plugin settings object written to
+ ** or read from data.json. */
+
+export interface MemPalSettings {
+	mySetting: string;
+}
+
+/** Factory defaults for all plugin settings. */
+export const DEFAULT_SETTINGS: MemPalSettings = {
+	mySetting: 'default',
+};
+
+/** The plugin's tab in the Obsidian settings window. */
+export class MemPalSettingTab extends PluginSettingTab {
+	plugin: MemPal;
+
+	constructor(app: App, plugin: MemPal) {
+		super(app, plugin);
+		this.plugin = plugin;
+	}
+
+	/** Builds the tab's content each time the user opens it. */
+	override display(): void {
+		const { containerEl } = this;
+
+		containerEl.empty();
+
+		new Setting(containerEl)
+			.setName('Settings #1')
+			.setDesc("It's a secret")
+			.addText((text) =>
+				text
+					.setPlaceholder('Enter your secret')
+					.setValue(this.plugin.settings.mySetting)
+					.onChange(async (value) => {
+						this.plugin.settings.mySetting = value;
+						await this.plugin.saveSettings();
+					}),
+			);
+	}
+}

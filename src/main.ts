@@ -30,44 +30,84 @@ export default class MemPal extends Plugin {
 	/** The current settings, loaded in {@link MemPal.onload}. */
 	declare settings: MemPalSettings;
 
-	/**
-	 * Called when the plugin is enabled. Register commands, views and
-	 * event handlers here, so Obsidian can remove them when the plugin
-	 * is disabled.
-	 */
-	 async onload() {
+	/********************************************************************/
+	/* Called when the plugin is enabled. Register commands, views and  */
+	/* event handlers here, so Obsidian can remove them when the plugin */
+	/* is disabled.                                                     */
+	/********************************************************************/
+	
+  async onload() {
 		await loadSettings(this);
+
+    // Load src/style.css 
+    await this.loadPluginStyle();
+
+    // Set obsidian interface elements.
+    this.setRibbonIcon();
+    this.setStatusBar();
+
+    // Register commands.
     registerCommands(this);
 
-		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
-			new Notice('Opening MemPal Settings');
-      openSettings(this);
-		});
-
-		// This adds a status bar item to the bottom of the app. 
-		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('MemPal Status Text');
-
-		// This adds a settings tab so the user can configure various aspects of the plugin
+		// This adds the plugin's settings interface.
 		this.addSettingTab(new MemPalSettingTab(this.app, this));
 
-		// If the plugin hooks up any global DOM events (on parts of the app that doesn't belong to this plugin)
-		// Using this function will automatically remove the event listener when this plugin is disabled.
+		// If the plugin hooks up any global DOM events (on parts of the app 
+    // that doesn't belong to this plugin), using this function will 
+    // automatically remove the event listener when this plugin is disabled.
 		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
 			new Notice('Click');
 		});
 
-		// When registering intervals, this function will automatically clear the interval when the plugin is disabled.
+		// When registering intervals, this function will automatically clear
+    // the interval when the plugin is disabled.
 		this.registerInterval(
 			window.setInterval(() => console.log('setInterval'), 5 * 60 * 1000),
 		);
 	}
 
-	/**
-	 * Called when the plugin is disabled. Anything registered with the
-	 * `register*` helpers is cleaned up automatically.
-	 */
+  /****************************/
+  /** load global stylesheet **/
+  /****************************/
+    
+  private async loadPluginStyle() {
+    const adapter = this.app.vault.adapter;
+    const cssPath = `${this.manifest.dir}/src/style.css`;
+    const css = await adapter.read(cssPath);
+  
+    const styleEl = document.createElement("style");
+    styleEl.textContent = css;
+    document.head.appendChild(styleEl);
+  
+    this.register(() => styleEl.remove());
+  } 
+
+  /************************************/
+  /** set ribbon icon and status bar **/
+  /************************************/
+  
+  // Add a ribbon icon to open MemPal Settings 
+  private setRibbonIcon() {    
+    const ribbonIconEl = this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
+			new Notice('Opening MemPal Settings');
+      openSettings(this);
+    });
+    ribbonIconEl.addClass('mempal-ribbon');
+  }
+
+  // Add the date to the lower righthand status bar
+  private setStatusBar() {
+    const statusBarItemEl = this.addStatusBarItem();
+    const d = new Date();
+    const formatted = `${d.getDate()} 
+                       ${d.toLocaleString('en-US', { month: 'short' })} ${d.getFullYear()}`;
+    statusBarItemEl.setText(formatted);
+  }
+
+  /********************************************************************/
+	/* Called when the plugin is disabled. Anything registered with the */
+	/* `register*` helpers is cleaned up automatically.                 */
+	/********************************************************************/
 	 onunload() {}
 
 }

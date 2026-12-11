@@ -10,17 +10,26 @@
 import { App, PluginSettingTab, Setting } from 'obsidian';
 import MemPal from '../main.js';
 
-/** Defines the full plugin settings object written to
- ** or read from data.json. */
+/****************************************************/
+/* This interface defines the full plugin settings  */
+/* object written to or read from data.json. 		*/
+/****************************************************/
 
 export interface MemPalSettings {
 	mySetting: string;
 }
 
-/** Factory defaults for all plugin settings. */
+/*****************************************************/
+/** Specifies the factory defaults for all settings. */
+/*****************************************************/
+
 export const DEFAULT_SETTINGS: MemPalSettings = {
 	mySetting: 'default',
 };
+
+/*****************************************************/
+/** Specifies the factory defaults for all settings. */
+/*****************************************************/
 
 export async function openSettings(plugin: MemPal):Promise<void>
 {
@@ -29,7 +38,10 @@ export async function openSettings(plugin: MemPal):Promise<void>
 	setting.openTabById('mempal');
 }
 
+/****************************************************************/
 /** Loads the saved settings, filling in defaults if necessary. */
+/****************************************************************/
+
 export async function loadSettings(plugin: MemPal) {
   plugin.settings = Object.assign(
     {},
@@ -38,12 +50,18 @@ export async function loadSettings(plugin: MemPal) {
   );
 }
 
+/************************************************************/
 /** Saves the current settings to the plugin's `data.json`. */
+/************************************************************/
+
 export async function saveSettings(plugin: MemPal) {
   await plugin.saveData(plugin.settings);
 }
 
+/******************************************************/
 /** The plugin's tab in the Obsidian settings window. */
+/******************************************************/
+
 export class MemPalSettingTab extends PluginSettingTab {
 	plugin: MemPal;
 
@@ -52,12 +70,18 @@ export class MemPalSettingTab extends PluginSettingTab {
 		this.plugin = plugin;
 	}
 
+	/**********************************************************/
 	/** Builds the tab's content each time the user opens it. */
+	/**********************************************************/
+
 	display(): void {
 		const { containerEl } = this;
 
 		containerEl.empty();
 
+		/**************************/
+		/* */
+		/**************************/		
 		new Setting(containerEl)
 			.setName('Settings #1')
 			.setDesc("It's a secret")

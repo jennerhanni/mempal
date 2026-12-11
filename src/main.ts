@@ -22,10 +22,11 @@ import {
 } from './libs/settings.js';
 import { registerCommands } from './libs/commands.js';
 
-/**
- * The plugin's entry point. Obsidian creates one instance of this class
- * when the plugin is enabled and calls {@link MemPal.onload}.
- */
+/**************************************************************************/
+/* This is the plugin's entry point. Obsidian creates one instance of     */
+/* this class when the plugin is enabled and calls {@link MemPal.onload}. */
+/**************************************************************************/
+
 export default class MemPal extends Plugin {
 	/** The current settings, loaded in {@link MemPal.onload}. */
 	declare settings: MemPalSettings;
@@ -56,7 +57,7 @@ export default class MemPal extends Plugin {
     // that doesn't belong to this plugin), using this function will 
     // automatically remove the event listener when this plugin is disabled.
 		this.registerDomEvent(activeDocument, 'click', (_evt: MouseEvent) => {
-			new Notice('Click');
+			//new Notice('Click');
 		});
 
 		// When registering intervals, this function will automatically clear

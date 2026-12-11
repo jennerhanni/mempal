@@ -48,7 +48,8 @@ export function registerCommands(plugin: any) {
     },
   });
 
-  // This adds a complex command that can check whether the current state of the app allows execution of the command
+  // This adds a complex command that can check whether the current state of the 
+  // app allows execution of the command
   plugin.addCommand({
     id: 'open-modal-complex',
     name: 'Open modal (complex)',

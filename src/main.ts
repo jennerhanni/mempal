@@ -16,6 +16,7 @@ import {
 	Plugin,
 } from 'obsidian';
 import {
+  openSettings,
 	DEFAULT_SETTINGS,
 	type MemPalSettings,
 	MemPalSettingTab,
@@ -34,15 +35,16 @@ export default class MemPal extends Plugin {
 	 * event handlers here, so Obsidian can remove them when the plugin
 	 * is disabled.
 	 */
-	override async onload() {
+	 async onload() {
 		await this.loadSettings();
 
 		// This creates an icon in the left ribbon.
 		this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
-			new Notice('This is a notice!');
+			new Notice('Opening MemPal Settings');
+      openSettings(this);
 		});
 
-		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
+		// This adds a status bar item to the bottom of the app. 
 		const statusBarItemEl = this.addStatusBarItem();
 		statusBarItemEl.setText('MemPal Status Text');
 
@@ -66,7 +68,7 @@ export default class MemPal extends Plugin {
 				editor.replaceSelection('Sample editor command');
 			},
 		});
-		
+
 		// This adds a complex command that can check whether the current state of the app allows execution of the command
 		this.addCommand({
 			id: 'open-modal-complex',
@@ -108,7 +110,7 @@ export default class MemPal extends Plugin {
 	 * Called when the plugin is disabled. Anything registered with the
 	 * `register*` helpers is cleaned up automatically.
 	 */
-	override onunload() {}
+	 onunload() {}
 
 	/**
 	 * Loads the saved settings, filling in a default for every value that
@@ -130,12 +132,12 @@ export default class MemPal extends Plugin {
 
 /** A modal that shows a short message, opened by the sample commands. */
 class SampleModal extends Modal {
-	override onOpen() {
+	 onOpen() {
 		const { contentEl } = this;
 		contentEl.setText('Woah!');
 	}
 
-	override onClose() {
+	 onClose() {
 		const { contentEl } = this;
 		contentEl.empty();
 	}

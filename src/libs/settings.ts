@@ -22,6 +22,13 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
 	mySetting: 'default',
 };
 
+export async function openSettings(plugin: MemPal):Promise<void>
+{
+	const setting = (plugin.app as any).setting;
+	await setting.open();
+	setting.openTabById('mempal');
+}
+
 /** The plugin's tab in the Obsidian settings window. */
 export class MemPalSettingTab extends PluginSettingTab {
 	plugin: MemPal;
@@ -32,7 +39,7 @@ export class MemPalSettingTab extends PluginSettingTab {
 	}
 
 	/** Builds the tab's content each time the user opens it. */
-	override display(): void {
+	display(): void {
 		const { containerEl } = this;
 
 		containerEl.empty();

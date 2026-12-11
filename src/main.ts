@@ -38,14 +38,13 @@ export default class MemPal extends Plugin {
 		await this.loadSettings();
 
 		// This creates an icon in the left ribbon.
-		this.addRibbonIcon('dice', 'Sample', (_evt: MouseEvent) => {
-			// Called when the user clicks the icon.
+		this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
 			new Notice('This is a notice!');
 		});
 
 		// This adds a status bar item to the bottom of the app. Does not work on mobile apps.
 		const statusBarItemEl = this.addStatusBarItem();
-		statusBarItemEl.setText('Status bar text');
+		statusBarItemEl.setText('MemPal Status Text');
 
 		// This adds a simple command that can be triggered anywhere
 		this.addCommand({
@@ -55,6 +54,7 @@ export default class MemPal extends Plugin {
 				new SampleModal(this.app).open();
 			},
 		});
+
 		// This adds an editor command that can perform some operation on the current editor instance
 		this.addCommand({
 			id: 'replace-selected',
@@ -66,6 +66,7 @@ export default class MemPal extends Plugin {
 				editor.replaceSelection('Sample editor command');
 			},
 		});
+		
 		// This adds a complex command that can check whether the current state of the app allows execution of the command
 		this.addCommand({
 			id: 'open-modal-complex',

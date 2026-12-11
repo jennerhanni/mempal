@@ -8,9 +8,6 @@
 */
 
 import {
-	Editor,
-	MarkdownView,
-	type MarkdownFileInfo,
 	Modal,
 	Notice,
 	Plugin,
@@ -23,6 +20,7 @@ import {
 	type MemPalSettings,
 	MemPalSettingTab,
 } from './libs/settings.js';
+import { registerCommands } from './libs/commands.js';
 
 /**
  * The plugin's entry point. Obsidian creates one instance of this class
@@ -39,6 +37,7 @@ export default class MemPal extends Plugin {
 	 */
 	 async onload() {
 		await loadSettings(this);
+    registerCommands(this);
 
 		// This creates an icon in the left ribbon.
 		this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
@@ -49,49 +48,6 @@ export default class MemPal extends Plugin {
 		// This adds a status bar item to the bottom of the app. 
 		const statusBarItemEl = this.addStatusBarItem();
 		statusBarItemEl.setText('MemPal Status Text');
-
-		// This adds a simple command that can be triggered anywhere
-		this.addCommand({
-			id: 'open-modal-simple',
-			name: 'Open modal (simple)',
-			callback: () => {
-				new SampleModal(this.app).open();
-			},
-		});
-
-		// This adds an editor command that can perform some operation on the current editor instance
-		this.addCommand({
-			id: 'replace-selected',
-			name: 'Replace selected content',
-			editorCallback: (
-				editor: Editor,
-				_ctx: MarkdownView | MarkdownFileInfo,
-			) => {
-				editor.replaceSelection('Sample editor command');
-			},
-		});
-
-		// This adds a complex command that can check whether the current state of the app allows execution of the command
-		this.addCommand({
-			id: 'open-modal-complex',
-			name: 'Open modal (complex)',
-			checkCallback: (checking: boolean) => {
-				// Conditions to check
-				const markdownView =
-					this.app.workspace.getActiveViewOfType(MarkdownView);
-				if (markdownView) {
-					// If checking is true, we're simply "checking" if the command can be run.
-					// If checking is false, then we want to actually perform the operation.
-					if (!checking) {
-						new SampleModal(this.app).open();
-					}
-
-					// This command will only show up in Command Palette when the check function returns true
-					return true;
-				}
-				return false;
-			},
-		});
 
 		// This adds a settings tab so the user can configure various aspects of the plugin
 		this.addSettingTab(new MemPalSettingTab(this.app, this));
@@ -116,15 +72,3 @@ export default class MemPal extends Plugin {
 
 }
 
-/** A modal that shows a short message, opened by the sample commands. */
-class SampleModal extends Modal {
-	 onOpen() {
-		const { contentEl } = this;
-		contentEl.setText('Woah!');
-	}
-
-	 onClose() {
-		const { contentEl } = this;
-		contentEl.empty();
-	}
-}

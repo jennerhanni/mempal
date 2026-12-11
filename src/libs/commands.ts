@@ -1,0 +1,70 @@
+/*
+ * MemPal Plugin for Obsidian
+ * Copyright (c) 2026 Jenner Hanni
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Licensed under the GNU General Public License v3.0.
+ * See the LICENSE file in the repository root.
+*/
+
+import { 
+	Editor,
+	MarkdownView,
+	type MarkdownFileInfo ,
+  Notice
+} from 'obsidian';
+import { ExampleModal } from '../modals/example.js'
+
+/**
+ * Registers all MemPal commands with the Obsidian command palette.
+ *
+ * @remarks
+ * Commands are registered here rather than in `main.ts` to keep the plugin
+ * entry point focused on lifecycle management.
+ * 
+ * @param plugin - The MemPal plugin instanc
+ */
+
+export function registerCommands(plugin: any) {
+
+  // Open a simple modal
+  plugin.addCommand({
+    id: 'open-modal-simple',
+    name: 'Open modal (simple)',
+    callback: () => {
+      new ExampleModal(plugin.app).open();
+    },
+  });
+
+  // Add an editor command to perform an operation on the current editor instance
+  plugin.addCommand({
+    id: 'replace-selected',
+    name: 'Replace selected content',
+    editorCallback: (
+      editor: Editor,
+      _ctx: MarkdownView | MarkdownFileInfo,
+    ) => {
+      editor.replaceSelection('Sample editor command');
+    },
+  });
+
+  // This adds a complex command that can check whether the current state of the app allows execution of the command
+  plugin.addCommand({
+    id: 'open-modal-complex',
+    name: 'Open modal (complex)',
+    checkCallback: (checking: boolean) => {
+      // Conditions to check
+      const markdownView =
+        plugin.app.workspace.getActiveViewOfType(MarkdownView);
+      if (markdownView) {
+        // If checking is true, we're simply "checking" if the command can be run.
+        // If checking is false, then we want to actually perform the operation.
+        if (!checking) {
+          new ExampleModal(plugin.app).open();
+        }
+        return true;
+      }
+      return false;
+    },
+  });
+}

@@ -7,7 +7,7 @@
  * See the LICENSE file in the repository root.
 */
 
-import { App, PluginSettingTab, Setting } from 'obsidian';
+import { App, Plugin, PluginSettingTab, Setting } from 'obsidian';
 import MemPal from '../main.js';
 
 /****************************************************/
@@ -16,7 +16,9 @@ import MemPal from '../main.js';
 /****************************************************/
 
 export interface MemPalSettings {
-	mySetting: string;
+  enabled: boolean;
+  mode: 'fast' | 'thorough';
+  cacheKey: string;
 }
 
 /*****************************************************/
@@ -24,7 +26,9 @@ export interface MemPalSettings {
 /*****************************************************/
 
 export const DEFAULT_SETTINGS: MemPalSettings = {
-	mySetting: 'default',
+	enabled: true,
+  mode: 'fast',
+  cacheKey: 'loremipsumippable'
 };
 
 /*****************************************************/
@@ -62,37 +66,49 @@ export async function saveSettings(plugin: MemPal) {
 /** The plugin's tab in the Obsidian settings window. */
 /******************************************************/
 
-export class MemPalSettingTab extends PluginSettingTab {
-	plugin: MemPal;
+export class MemPalSettingsTab extends PluginSettingTab {
+  plugin: MemPal;
 
-	constructor(app: App, plugin: MemPal) {
-		super(app, plugin);
-		this.plugin = plugin;
-	}
+  constructor(app: App, plugin: MemPal) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
 
-	/**********************************************************/
-	/** Builds the tab's content each time the user opens it. */
-	/**********************************************************/
+  display(): void {
+    let { containerEl } = this;
+    containerEl.empty();
 
-	display(): void {
-		const { containerEl } = this;
+    new Setting(containerEl)
+      .setName('Enable feature')
+      .setDesc('Turns the feature on or off.')
+      .addToggle(toggle => toggle
+        .setValue(this.plugin.settings.enabled)
+        .onChange(async (value) => {
+          this.plugin.settings.enabled = value;
+          await this.plugin.saveData(this.plugin.settings);
+        }));
 
-		containerEl.empty();
+    new Setting(containerEl)
+      .setName('Mode')
+      .addDropdown(dropdown => dropdown
+        .addOption('fast', 'Fast')
+        .addOption('thorough', 'Thorough')
+        .setValue(this.plugin.settings.mode ?? 'fast')
+        .onChange(async (value) => {
+          this.plugin.settings.mode = value as 'fast' | 'thorough';
+          await this.plugin.saveData(this.plugin.settings);
+        }));
 
-		/**************************/
-		/* */
-		/**************************/		
-		new Setting(containerEl)
-			.setName('Settings #1')
-			.setDesc("It's a secret")
-			.addText((text) =>
-				text
-					.setPlaceholder('Enter your secret')
-					.setValue(this.plugin.settings.mySetting)
-					.onChange(async (value) => {
-						this.plugin.settings.mySetting = value;
-						await saveSettings(this.plugin);
-					}),
-			);
-	}
+    new Setting(containerEl)
+      .setName('Cache key')
+      .setDesc('Alphanumeric only.')
+      .addText(text => text
+        .setValue(this.plugin.settings.cacheKey)
+        .onChange(async (value) => {
+          let trimmed = value.trim();
+          if (!/^[a-z0-9]*$/i.test(trimmed)) return;
+          this.plugin.settings.cacheKey = trimmed;
+          await this.plugin.saveData(this.plugin.settings);
+        }));
+  }
 }

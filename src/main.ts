@@ -18,7 +18,7 @@ import {
   openSettings,
 	DEFAULT_SETTINGS,
 	type MemPalSettings,
-	MemPalSettingTab,
+	MemPalSettingsTab,
 } from './libs/settings.js';
 import { registerCommands } from './libs/commands.js';
 
@@ -51,7 +51,7 @@ export default class MemPal extends Plugin {
     registerCommands(this);
 
 		// This adds the plugin's settings interface.
-		this.addSettingTab(new MemPalSettingTab(this.app, this));
+		this.addSettingTab(new MemPalSettingsTab(this.app, this));
 
 		// If the plugin hooks up any global DOM events (on parts of the app 
     // that doesn't belong to this plugin), using this function will 

@@ -7,7 +7,13 @@
  * See the LICENSE file in the repository root.
 */
 
-import { App, Plugin, PluginSettingTab, Setting, SettingDefinitionItem } from 'obsidian';
+import { App, 
+         Notice, 
+         Plugin, 
+         PluginSettingTab, 
+         Setting, 
+         SettingDefinitionItem } from 'obsidian';
+
 import MemPal from '../main.js';
 
 /****************************************************/
@@ -18,7 +24,11 @@ import MemPal from '../main.js';
 export interface MemPalSettings {
   enabled: boolean;
   mode: 'fast' | 'thorough';
-  cacheKey: string;
+  ertSourceFolder: string;
+  ertDestFolder: string;
+  ertStripBrackets: boolean;
+  ertExportCustomTemplates: string;
+  views: string[];
 }
 
 /*****************************************************/
@@ -28,7 +38,11 @@ export interface MemPalSettings {
 export const DEFAULT_SETTINGS: MemPalSettings = {
 	enabled: true,
   mode: 'fast',
-  cacheKey: 'loremipsumippable'
+  ertSourceFolder: '/Templates',
+  ertDestFolder: '/Templates/csv',
+  ertStripBrackets: true,
+  ertExportCustomTemplates: '',
+  views: []
 };
 
 /*****************************************************/
@@ -90,16 +104,103 @@ export class MemPalSettingsTab extends PluginSettingTab {
           options: { fast: 'Fast', thorough: 'Thorough' },
         },
       },
+      { type: 'group', 
+        heading: 'Init', 
+        items: [
+          {
+            name: 'Populate Vault',
+            desc: 'Description.',
+          },
+        ] 
+      },
+      { 
+        type: 'group', 
+        heading: 'Export Resource Templates', 
+        items: [
+          {
+            name: 'Source Folder',
+            desc: 'Folder containing template files.',
+            control: {
+              type: 'text',
+              key: 'ertSourceFolder',
+              placeholder: '/Templates'
+            },
+          },
+          {
+            name: 'Destination Folder',
+            desc: 'Where CSV files should be written.',
+            control: {
+              type: 'text',
+              key: 'ertDestFolder',
+              placeholder: '/Templates'
+            },
+          },
+          {
+            name: 'Strip Wikilink Brackets',
+            desc: 'Convert [[link]] → link.',
+            control: {
+              type: 'toggle',
+              key: 'ertStripBrackets'
+            },
+          },
+          {
+            name: 'Only Export These Templates',
+            desc: 'Comma-separated lowercase template filenames; if empty, all files in the source folder will be exported.',
+            control: {
+              type: 'text',
+              key: 'ertExportCustomTemplates',
+              placeholder: 'ex: entry-article,work'
+            },
+          },
+          {
+            name: 'Export',
+            desc: 'Convert all files from source folder to CSV in destination folder.',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Export")
+                        .onClick(async () => {
+                          new Notice('Exporting resource templates (not!)');
+                        })
+              );
+            }
+          }
+        ] 
+      },
+      { type: 'group', 
+        heading: 'Properties', 
+        items: [
+          {
+            name: 'Populate Vault',
+            desc: 'Description.',
+          },
+        ] 
+      },
+      { type: 'group', 
+        heading: 'Taxonomy', 
+        items: [
+          {
+            name: 'Populate Vault',
+            desc: 'Description.',
+          },
+        ] 
+      },
+      { type: 'group', 
+        heading: 'Templates', 
+        items: [
+          {
+            name: 'Populate Vault',
+            desc: 'Description.',
+          },
+        ] 
+      },
       {
-        name: 'Cache key',
-        desc: 'Alphanumeric only.',
-        control: {
-          type: 'text',
-          key: 'cacheKey',
-          placeholder: 'default',
-          validate: (value: string) =>
-            /^[a-z0-9]*$/i.test(value.trim()) ? undefined : 'Use letters and digits only.',
-        },
+        type: 'list',
+        heading: 'Sites',
+        emptyState: 'No sites yet.',
+        items: this.plugin.settings.views.map((siteSlug) => ({
+          name: siteSlug,
+          searchable: false,
+        })),
       }
     ];
   }

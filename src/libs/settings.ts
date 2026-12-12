@@ -7,7 +7,7 @@
  * See the LICENSE file in the repository root.
 */
 
-import { App, Plugin, PluginSettingTab, Setting } from 'obsidian';
+import { App, Plugin, PluginSettingTab, Setting, SettingDefinitionItem } from 'obsidian';
 import MemPal from '../main.js';
 
 /****************************************************/
@@ -74,41 +74,33 @@ export class MemPalSettingsTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  display(): void {
-    let { containerEl } = this;
-    containerEl.empty();
-
-    new Setting(containerEl)
-      .setName('Enable feature')
-      .setDesc('Turns the feature on or off.')
-      .addToggle(toggle => toggle
-        .setValue(this.plugin.settings.enabled)
-        .onChange(async (value) => {
-          this.plugin.settings.enabled = value;
-          await this.plugin.saveData(this.plugin.settings);
-        }));
-
-    new Setting(containerEl)
-      .setName('Mode')
-      .addDropdown(dropdown => dropdown
-        .addOption('fast', 'Fast')
-        .addOption('thorough', 'Thorough')
-        .setValue(this.plugin.settings.mode ?? 'fast')
-        .onChange(async (value) => {
-          this.plugin.settings.mode = value as 'fast' | 'thorough';
-          await this.plugin.saveData(this.plugin.settings);
-        }));
-
-    new Setting(containerEl)
-      .setName('Cache key')
-      .setDesc('Alphanumeric only.')
-      .addText(text => text
-        .setValue(this.plugin.settings.cacheKey)
-        .onChange(async (value) => {
-          let trimmed = value.trim();
-          if (!/^[a-z0-9]*$/i.test(trimmed)) return;
-          this.plugin.settings.cacheKey = trimmed;
-          await this.plugin.saveData(this.plugin.settings);
-        }));
+  getSettingDefinitions(): SettingDefinitionItem[] {
+    return [
+      {
+        name: 'Enable feature',
+        desc: 'Turns the feature on or off.',
+        control: { type: 'toggle', key: 'enabled' },
+      },
+      {
+        name: 'Mode',
+        control: {
+          type: 'dropdown',
+          key: 'mode',
+          defaultValue: 'fast',
+          options: { fast: 'Fast', thorough: 'Thorough' },
+        },
+      },
+      {
+        name: 'Cache key',
+        desc: 'Alphanumeric only.',
+        control: {
+          type: 'text',
+          key: 'cacheKey',
+          placeholder: 'default',
+          validate: (value: string) =>
+            /^[a-z0-9]*$/i.test(value.trim()) ? undefined : 'Use letters and digits only.',
+        },
+      }
+    ];
   }
 }

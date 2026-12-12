@@ -24,13 +24,17 @@ import MemPal from '../main.js';
 export interface MemPalSettings {
   enabled: boolean;
   mode: 'fast' | 'thorough';
-  initResearchNotes: boolean;
-  initInnerWorldNotes: boolean;
-  initDailyNotes: boolean;
-  ertSourceFolder: string;
+  initAlternateFolder: string;
+  initUseDataFolder: boolean;
+  templatesSourceFolder: string;
   ertDestFolder: string;
   ertStripBrackets: boolean;
   ertExportCustomTemplates: string;
+  orphanNoteProperty: string;
+  orphanNoteKeyword: string;
+  reorderCustomTemplates: string;
+  properties: string[];
+  templates: string[];
   views: string[];
 }
 
@@ -41,13 +45,17 @@ export interface MemPalSettings {
 export const DEFAULT_SETTINGS: MemPalSettings = {
 	enabled: true,
   mode: 'fast',
-  initResearchNotes: true,
-  initInnerWorldNotes: true,
-  initDailyNotes: true,
-  ertSourceFolder: '/Templates',
-  ertDestFolder: '/Templates/csv',
+  initAlternateFolder: '',
+  initUseDataFolder: true,
+  templatesSourceFolder: 'Templates',
+  ertDestFolder: 'Templates/csv',
   ertStripBrackets: true,
   ertExportCustomTemplates: '',
+  orphanNoteProperty: 'describedBy',
+  orphanNoteKeyword: '🔑 Orphaned Note',
+  reorderCustomTemplates: '',
+  properties: [],
+  templates: [],
   views: []
 };
 
@@ -96,46 +104,37 @@ export class MemPalSettingsTab extends PluginSettingTab {
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
-      {
-        name: 'Enable feature',
-        desc: 'Turns the feature on or off.',
-        control: { type: 'toggle', key: 'enabled' },
-      },
-      {
-        name: 'Mode',
-        control: {
-          type: 'dropdown',
-          key: 'mode',
-          defaultValue: 'fast',
-          options: { fast: 'Fast', thorough: 'Thorough' },
-        },
-      },
       { 
         type: 'group', 
         heading: 'Initialize the Vault', 
         items: [
           {
-            name: 'Include Research Notes',
-            desc: 'Populate the vault with the basic research-related templates and example notes.',
-            control: { 
-              type: 'toggle', 
-              key: 'initResearchNotes' 
-            }
+            name: "Source Folder: Use Plugin's Default Data Folder",
+            desc: 'This is plugins/mempal/data/init. If not enabled, you must enter an alternate source folder below.',
+            control: {
+              type: 'toggle',
+              key: 'initUseDataFolder'
+            },
           },
           {
-            name: 'Include Inner World Notes',
-            desc: 'Populate the vault with place, alter, and group templates and example notes.',
-            control: { 
-              type: 'toggle', 
-              key: 'initInnerWorldNotes' 
-            }
+            name: 'Optional: Alternative Source Folder',
+            desc: 'If not using the plugin default, set your alternate vault source folder. Otherwise, leave empty.',
+            control: {
+              type: 'folder',
+              key: 'initAlternateFolder',
+              placeholder: 'Source'
+            },
           },
           {
-            name: 'Include Daily Notes',
-            desc: "Populate the vault with the daily note template and today's example note.",
-            control: { 
-              type: 'toggle', 
-              key: 'initDailyNotes' 
+            name: "Initialize the Vault",
+            desc: "Copy all template and example files from the plugin's 'data' folder into the vault.",
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Initialize")
+                        .onClick(async () => {
+                          new Notice('Initializing the vault (not!)');
+                        })
+              );
             }
           }
         ]
@@ -148,18 +147,18 @@ export class MemPalSettingsTab extends PluginSettingTab {
             name: 'Source Folder',
             desc: 'Folder containing template files.',
             control: {
-              type: 'text',
-              key: 'ertSourceFolder',
-              placeholder: '/Templates'
+              type: 'folder',
+              key: 'templatesSourceFolder',
+              placeholder: 'Templates'
             },
           },
           {
             name: 'Destination Folder',
             desc: 'Where CSV files should be written.',
             control: {
-              type: 'text',
+              type: 'folder',
               key: 'ertDestFolder',
-              placeholder: '/Templates'
+              placeholder: 'Templates/csv'
             },
           },
           {
@@ -171,8 +170,8 @@ export class MemPalSettingsTab extends PluginSettingTab {
             },
           },
           {
-            name: 'Only Export These Templates',
-            desc: 'Comma-separated lowercase template filenames; if empty, all files in the source folder will be exported.',
+            name: 'Optional: Only Export These Templates',
+            desc: 'Comma-separated lowercase template filenames to export. If empty, all files in the source folder will be exported.',
             control: {
               type: 'text',
               key: 'ertExportCustomTemplates',
@@ -193,40 +192,179 @@ export class MemPalSettingsTab extends PluginSettingTab {
           }
         ] 
       },
-      { type: 'group', 
-        heading: 'Properties', 
+      { 
+        type: 'group', 
+        heading: 'Import Obsidian Notes from CSV', 
         items: [
           {
-            name: 'Populate Vault',
-            desc: 'Description.',
+            name: 'Source CSV File',
+            control: {
+              type: 'file',
+              key: 'importSourceCsvFile',
+              filter: (file) => file.extension === 'md',
+            },
+          },
+          {
+            name: 'Notes will be saved in the files based on Class Type and the logic in the `all` script.',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Create Notes")
+                        .onClick(async () => {
+                          new Notice('Importing notes from CSV (not!)');
+                        })
+              );
+            }
+          }
+        ] 
+      },
+      { 
+        type: 'group',
+        heading: 'Enforce Bidirectionality',
+        items: [
+          {
+            name: 'Ensure all files are bidirectionally linked using the inverse properties',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Enforce")
+                        .onClick(async () => {
+                          new Notice('Enforcing bidirectionality (not!)');
+                        })
+              );
+            }
           },
         ] 
       },
-      { type: 'group', 
-        heading: 'Taxonomy', 
+      { 
+        type: 'group',
+        heading: 'Reorder Properties',
         items: [
           {
-            name: 'Populate Vault',
-            desc: 'Description.',
+            name: 'Optional: Only Reorder these Templates',
+            desc: 'Comma-separated lowercase template filenames to reorder. If empty, all files will be reordered.',
+            control: {
+              type: 'text',
+              key: 'reorderCustomTemplates',
+              placeholder: 'ex: entry-article,work,entry-article'
+            },
           },
-        ] 
-      },
-      { type: 'group', 
-        heading: 'Templates', 
-        items: [
           {
-            name: 'Populate Vault',
-            desc: 'Description.',
+            name: 'Reorder Properties',
+            desc: 'Reorder the properties of every note to match the template order.',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Reorder")
+                        .onClick(async () => {
+                          new Notice('Reordering properties (not!)');
+                        })
+              );
+            }
           },
         ] 
       },
       {
         type: 'list',
-        heading: 'Sites',
+        heading: 'Manage Properties',
+        emptyState: 'No properties yet.',
+        items: this.plugin.settings.properties.map((propertySlug) => ({
+          name: propertySlug,
+          searchable: true,
+        })),
+      },
+      {
+        type: 'list',
+        heading: 'Manage Resource Templates',
+        emptyState: 'No templates yet.',
+        items: this.plugin.settings.templates.map((templateSlug) => ({
+          name: templateSlug,
+          searchable: true,
+        })),
+      },
+      { 
+        type: 'group', 
+        heading: 'Create New Template', 
+        items: [
+          {
+            name: 'New Template Name',
+            desc: 'All lowercase in the form class-classType with dashes for spaces.',
+            control: {
+              type: 'text',
+              key: 'templatesCreateNew',
+              placeholder: 'keyword-person'
+            },
+          },
+          {
+            name: 'Optional: Reference Template',
+            desc: 'The lowercase template file to copy.',
+            control: {
+              type: 'file',
+              key: 'templatesSourceToCopy',
+              filter: (file) => file.extension === 'md',
+            },
+          },
+          {
+            name: 'Destination Folder',
+            desc: 'Folder containing template files.',
+            control: {
+              type: 'folder',
+              key: 'templatesSourceFolder',
+              placeholder: 'Templates'
+            },
+          },
+          {
+            name: 'Create New Template',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Create Template")
+                        .onClick(async () => {
+                          new Notice('Creating new template file (not!)');
+                        })
+              );
+            }
+          }
+        ]
+      },
+      { 
+        type: 'group', 
+        heading: 'Tag Orphan Notes', 
+        items: [
+          {
+            name: 'Define the Keyword File Name',
+            desc: 'This file name will be enclosed in wikilinks and added to the desired property.',
+            control: {
+              type: 'text',
+              key: 'orphanNoteKeyword',
+              placeholder: '🔑 Orphaned Note'
+            },
+          },
+          {
+            name: 'Destination Property',
+            desc: 'The property to which the defined Keyword wikilink will be appended.',
+            control: {
+              type: 'folder',
+              key: 'orphanNoteProperty',
+              placeholder: 'describedBy'
+            },
+          },
+          {
+            name: 'Tag all Orphaned Notes',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Tag")
+                        .onClick(async () => {
+                          new Notice('Tagging orphaned notes (not!)');
+                        })
+              );
+            }
+          }
+        ]
+      },
+      {
+        type: 'list',
+        heading: 'Manage Sites',
         emptyState: 'No sites yet.',
-        items: this.plugin.settings.views.map((siteSlug) => ({
+        items: this.plugin.settings.sites.map((siteSlug) => ({
           name: siteSlug,
-          searchable: false,
+          searchable: true,
         })),
       }
     ];

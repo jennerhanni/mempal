@@ -13,6 +13,7 @@ import {
 	type MarkdownFileInfo ,
   Notice
 } from 'obsidian';
+import { openSettings } from './settings.js';
 import { ExampleModal } from '../modals/example.js'
 
 /**
@@ -33,6 +34,15 @@ export function registerCommands(plugin: any) {
     name: 'Open modal (simple)',
     callback: () => {
       new ExampleModal(plugin.app).open();
+    },
+  });
+
+  // Open MemPal Settings
+  plugin.addCommand({
+    id: 'open-mempal-settings',
+    name: 'Open MemPal Settings',
+    callback: () => {
+      openSettings(plugin);
     },
   });
 

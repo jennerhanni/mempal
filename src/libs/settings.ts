@@ -24,6 +24,9 @@ import MemPal from '../main.js';
 export interface MemPalSettings {
   enabled: boolean;
   mode: 'fast' | 'thorough';
+  initResearchNotes: boolean;
+  initInnerWorldNotes: boolean;
+  initDailyNotes: boolean;
   ertSourceFolder: string;
   ertDestFolder: string;
   ertStripBrackets: boolean;
@@ -38,6 +41,9 @@ export interface MemPalSettings {
 export const DEFAULT_SETTINGS: MemPalSettings = {
 	enabled: true,
   mode: 'fast',
+  initResearchNotes: true,
+  initInnerWorldNotes: true,
+  initDailyNotes: true,
   ertSourceFolder: '/Templates',
   ertDestFolder: '/Templates/csv',
   ertStripBrackets: true,
@@ -104,14 +110,35 @@ export class MemPalSettingsTab extends PluginSettingTab {
           options: { fast: 'Fast', thorough: 'Thorough' },
         },
       },
-      { type: 'group', 
-        heading: 'Init', 
+      { 
+        type: 'group', 
+        heading: 'Initialize the Vault', 
         items: [
           {
-            name: 'Populate Vault',
-            desc: 'Description.',
+            name: 'Include Research Notes',
+            desc: 'Populate the vault with the basic research-related templates and example notes.',
+            control: { 
+              type: 'toggle', 
+              key: 'initResearchNotes' 
+            }
           },
-        ] 
+          {
+            name: 'Include Inner World Notes',
+            desc: 'Populate the vault with place, alter, and group templates and example notes.',
+            control: { 
+              type: 'toggle', 
+              key: 'initInnerWorldNotes' 
+            }
+          },
+          {
+            name: 'Include Daily Notes',
+            desc: "Populate the vault with the daily note template and today's example note.",
+            control: { 
+              type: 'toggle', 
+              key: 'initDailyNotes' 
+            }
+          }
+        ]
       },
       { 
         type: 'group', 

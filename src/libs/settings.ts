@@ -12,12 +12,13 @@ import { App,
          Notice, 
          PluginSettingTab, 
          Setting, 
-         SettingDefinitionItem,
-         TFile } from 'obsidian';
+         SettingDefinitionItem } from 'obsidian';
 
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, SiteAction } from './types.js';
 import { openMdFile, openFolder, openUrlInBrowser, initViewFolder } from './utils.js'
+import { resolveQuery } from './queries.js';
+import { buildSite } from './sites.js';
 
 import MemPal from '../main.js';
 
@@ -37,6 +38,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   orphanNoteProperty: 'describedBy',
   orphanNoteKeyword: '🔑 Orphaned Note',
   reorderCustomTemplates: '',
+  globalTemplateFolder: 'Views/global',
   projectsRootFolder: '/home/jenner/projects',
   viewsRootFolder: 'Views',
   properties: [],
@@ -150,7 +152,7 @@ function openSiteInHtmlLeaf(_app: App, d: DFile): void {
 
 /** Open the View folder. */
 function openViewFolder(app: App, d: DFile, settings: MemPalSettings): void {
-  new Notice(`Open ${d.basename} View Folder in System Explorer (not!)`);
+  new Notice(`Open ${d.basename} View Folder in System Explorer`);
   const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
   const folderPath = `${vaultRoot}/${settings.viewsRootFolder}/${d.fm.slug}`;
   openFolder(folderPath);
@@ -160,16 +162,9 @@ function openViewFolder(app: App, d: DFile, settings: MemPalSettings): void {
  * so it expects an absolute path.
  */
 function openProjectFolder(app: App, d: DFile, settings: MemPalSettings): void {
-  new Notice(`Open ${d.basename} Project Folder in System Explorer (not!)`);
-  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
+  new Notice(`Open ${d.basename} Project Folder in System Explorer`);
   const folderPath = `${settings.projectsRootFolder}/${d.fm.slug}`;
   openFolder(folderPath);
-}
-
-/** Placeholder: copy the files to temp folder 
- * and pass via EJS to Staging */
-function buildSite(_app: App, d: DFile): void {
-  new Notice(`Build site for ${d.basename} to staging (not!)`);
 }
 
 /** Placeholder: copy the files from staging to the public folder. */
@@ -486,9 +481,18 @@ export class MemPalSettingsTab extends PluginSettingTab {
             name: 'Projects Folder',
             desc: 'Set the absolute system path of the Projects folder; this is usually best stored outside the vault. If stored in the vault, use the absolute path through the vault.',
             control: {
-              type: 'folder',
+              type: 'text',
               key: 'projectsRootFolder',
               placeholder: '/home/jenner/projects'
+            },
+          },
+          {
+            name: 'Global Template Folder',
+            desc: 'Set the relative vault path of the global template folder. This probably should go in the Views folder.',
+            control: {
+              type: 'folder',
+              key: 'globalTemplateFolder',
+              placeholder: 'Views/global'
             },
           },
         ]

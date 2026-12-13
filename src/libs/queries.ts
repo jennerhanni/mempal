@@ -7,22 +7,32 @@
  * See the LICENSE file in the repository root.
 */
 
-import type { QueryDef } from './types.js';
+// This library looks up existing static queries by string, 
+// or constructs and formats a query from args.
 
-export const QUERIES_LIBRARY: Record<string, QueryDef> = {
-  'all-views': {
-    where: {
-      op: 'and',
-      children: [
-        { property: 'class', op: 'is', value: '🎓 View' },
-      ],
-    },
-    sort: { key: 'title', direction: 'asc' },
-  },
+import type { QueryDef, Operator, QueryArgs, QueryEntry } from './types.js';
+
+export const QUERIES_LIBRARY: Record<string, QueryEntry> = {
+  'all-views': matchQuery('class', 'is', '🎓 View'),
+  'property-match': ({ property = '', op = 'is', value = '' }) =>
+    matchQuery(property, op, value),
 };
 
-/** Look up query in QUERIES_LIBRARY */
-export function resolveQuery(query: string | QueryDef): QueryDef | null {
-  if (typeof query === 'string') return QUERIES_LIBRARY[query] ?? null;
-  return query;
+function matchQuery(property: string, op: Operator, value: string): QueryDef {
+  return {
+    where: { op: 'and', children: [{ property, op, value }] },
+    sort: { key: 'title', direction: 'asc' },
+  };
 }
+
+/** Resolve a library name (with optional args) or an inline QueryDef. */
+export function resolveQuery(
+  query: string | QueryDef,
+  args: QueryArgs = {},
+): QueryDef | null {
+  if (typeof query !== 'string') return query;
+  const entry = QUERIES_LIBRARY[query];
+  if (!entry) return null;
+  return typeof entry === 'function' ? entry(args) : entry;
+}
+

@@ -26,6 +26,7 @@ export interface MemPalSettings {
   orphanNoteProperty: string;
   orphanNoteKeyword: string;
   reorderCustomTemplates: string;
+  globalTemplateFolder: string;
   projectsRootFolder: string;
   viewsRootFolder: string;
   properties: string[];
@@ -69,6 +70,14 @@ export interface QueryDef {
   /** Sort key (a property name, `basename`, or `path`) and direction. */
   sort?: { key: string; direction: 'asc' | 'desc' };
 }
+
+export type QueryArgs = { 
+  value?: string; 
+  property?: string; 
+  op?: Operator 
+};
+
+export type QueryEntry = QueryDef | ((args: QueryArgs) => QueryDef);
 
 /**
  * DFile stores path, basename, frontmatter, and body. `tFile` is null when,

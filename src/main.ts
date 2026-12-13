@@ -12,6 +12,7 @@ import {
 	Notice,
 	Plugin,
 } from 'obsidian';
+
 import {
   loadSettings,
   saveSettings,
@@ -20,7 +21,9 @@ import {
 	type MemPalSettings,
 	MemPalSettingsTab,
 } from './libs/settings.js';
+
 import { registerCommands } from './libs/commands.js';
+import { initSearch } from './libs/search.js';  
 
 /**************************************************************************/
 /* This is the plugin's entry point. Obsidian creates one instance of     */
@@ -28,6 +31,7 @@ import { registerCommands } from './libs/commands.js';
 /**************************************************************************/
 
 export default class MemPal extends Plugin {
+
 	/** The current settings, loaded in {@link MemPal.onload}. */
 	declare settings: MemPalSettings;
 
@@ -39,6 +43,9 @@ export default class MemPal extends Plugin {
 	
   async onload() {
 		await loadSettings(this);
+
+    // Load queries library
+    initSearch(this);
 
     // Load src/style.css 
     await this.loadPluginStyle();

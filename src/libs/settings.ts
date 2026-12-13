@@ -13,8 +13,12 @@ import { App,
          PluginSettingTab, 
          Setting, 
          SettingDefinitionItem } from 'obsidian';
+import { getDFilesFromQuery } from './search.js';
 
 import MemPal from '../main.js';
+
+/* Font Awesome icons */
+const SITE_ICONS = ['file-text', 'folder-open', 'hammer', 'globe', 'external-link'];
 
 /****************************************************/
 /* This interface defines the full plugin settings  */
@@ -357,16 +361,29 @@ export class MemPalSettingsTab extends PluginSettingTab {
             }
           }
         ]
-      },
-      {
-        type: 'list',
-        heading: 'Manage Sites',
-        emptyState: 'No sites yet.',
-        items: this.plugin.settings.sites.map((siteSlug) => ({
-          name: siteSlug,
-          searchable: true,
-        })),
-      }
+      },{
+          type: 'list',
+          heading: 'Manage Sites',
+          emptyState: 'No sites yet.',
+          items: getDFilesFromQuery('all-views').map((d) => {
+            const slug = String(d.fm['slug'] ?? d.basename);
+            const title = String(d.fm['title'] ?? '');
+            return {
+              name: slug,
+              searchable: true,
+              render: (setting: Setting) => {
+                setting.setName(slug).setDesc(title);
+                SITE_ICONS.forEach((icon, i) => {
+                  setting.addExtraButton((btn) =>
+                    btn.setIcon(icon)
+                      .setTooltip(`Action ${i + 1}`)
+                      .onClick(() => new Notice(String(i + 1)))
+                  );
+                });
+              },
+            };
+          }),
+        }
     ];
   }
 }

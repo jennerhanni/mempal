@@ -23,7 +23,8 @@ import { emptyFolder,
          openMdFile, 
          openPathInNativeApp, 
          openUrlInBrowser, 
-         initViewFolder } from './utils.js';
+         initViewFolder,
+         chgrpRecursive } from './utils.js';
 
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, SiteAction } from './types.js';
@@ -216,9 +217,11 @@ async function deploySite(app: App, d: DFile): Promise<void> {
     return;
   }
 
+  // the chgrp only works if the user has access to the group
   try {
     await emptyFolder(pub);
     await fs.promises.cp(staging, pub, { recursive: true });
+    await chgrpRecursive(pub, 'www-data');
     new Notice(`Deployed ${d.basename} to ${pub}`);
   } catch (err) {
     console.error('MemPal: deploy failed', err);

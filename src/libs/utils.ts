@@ -10,9 +10,10 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import path from 'path';
-import { spawn } from 'child_process';
+import { spawn, execFile } from 'child_process';
+import { promisify } from 'util';
 
-import { App, FileSystemAdapter, normalizePath, Notice, TFile } from "obsidian";
+import { App, normalizePath, Notice, TFile } from "obsidian";
 import { DFile, MemPalSettings } from "./types.js";
 
 /**************************/
@@ -38,6 +39,14 @@ export async function emptyFolder(folder: string): Promise<void> {
   for (const entry of await fs.promises.readdir(folder)) {
     await fs.promises.rm(path.join(folder, entry), { recursive: true, force: true });
   }
+}
+
+const execFileAsync = promisify(execFile);
+
+/** Recursively sets the group of a folder and everything inside it (Linux/macOS only). */
+export async function chgrpRecursive(folder: string, group: string): Promise<void> {
+  if (os.platform() === 'win32') return;
+  await execFileAsync('chgrp', ['-R', group, folder]);
 }
 
 /**************************/

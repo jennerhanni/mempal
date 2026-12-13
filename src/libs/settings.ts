@@ -16,7 +16,7 @@ import { App,
 
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, SiteAction } from './types.js';
-import { openMdFile } from './utils.js'
+import { openMdFile, openFolder, openUrlInBrowser } from './utils.js'
 
 import MemPal from '../main.js';
 
@@ -79,50 +79,93 @@ export async function saveSettings(plugin: MemPal) {
 
 const SITE_ACTIONS: SiteAction[] = [
   { 
+    step: 1,
     icon: 'square-arrow-out-up-right', 
-    tooltip: 'Open file in new tab', 
+    tooltip: 'Open Markdown file in Obsidian', 
     run: openMdFile 
   },
   { 
+    step: 2,
     icon: 'folder-open', 
-    tooltip: 'Open site folder', 
-    run: openSiteFolder 
+    tooltip: 'Open Site Folder in System Explorer', 
+    run: openFolder
   },
   { 
+    step: 3,
+    icon: 'eye', 
+    tooltip: 'Open Site in HTML Leaf', 
+    run: openSiteInHtmlLeaf 
+  },
+  { 
+    step: 4,
     icon: 'hammer', 
-    tooltip: 'Build site', 
-    run: buildSite 
+    tooltip: 'Copy Files to Temp + Pass via EJS to Staging', 
+    run: buildSite
   },
   { 
+    step: 5,
+    icon: 'binoculars', 
+    tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
+    run: openLocalStagingSiteInBrowser
+  },
+  { 
+    step: 6,
+    icon: 'rocket', 
+    tooltip: 'Copy Files from Staging to Public', 
+    run: deploySite
+  },
+  { 
+    step: 7,
+    icon: 'binoculars', 
+    tooltip: 'Open Public Site in Browser, i.e. /var/www/site-slug/public_html/index.html', 
+    run: openLocalPublicSiteInBrowser
+  },
+  { 
+    step: 8,
     icon: 'globe', 
-    tooltip: 'Open site in browser', 
-    run: openSiteInBrowser 
-  },
-  { 
-    icon: 'external-link', 
-    tooltip: 'Open external link', 
-    run: openSiteExternal 
+    tooltip: 'Open Destination URL in Browser', 
+    run: openDestinationUrlInBrowser 
   },
 ];
 
-/** Placeholder: open the site's folder. */
-function openSiteFolder(_app: App, d: DFile): void {
-  new Notice(`Open folder for ${d.basename} (not!)`);
+/** Placeholder: open the site in the HtmlLeaf. */
+function openSiteInHtmlLeaf(_app: App, d: DFile): void {
+  new Notice(`Open ${d.basename} in HTML Leaf (not!)`);
 }
 
-/** Placeholder: build the site. */
+/** Placeholder: copy the files to temp folder 
+ * and pass via EJS to Staging */
 function buildSite(_app: App, d: DFile): void {
-  new Notice(`Build site for ${d.basename} (not!)`);
+  new Notice(`Build site for ${d.basename} to staging (not!)`);
 }
 
-/** Placeholder: open the published site. */
-function openSiteInBrowser(_app: App, d: DFile): void {
-  new Notice(`Open site for ${d.basename} in browser (not!)`);
+/** Placeholder: copy the files from staging to the public folder. */
+function deploySite(_app: App, d: DFile): void {
+  new Notice(`Deploy ${d.basename} site from staging to public (not!)`);
 }
 
-/** Placeholder: open an external link for the site. */
-function openSiteExternal(_app: App, d: DFile): void {
-  new Notice(`Open external link for ${d.basename} (not!)`);
+/** Placeholder: Open the local Staging Site in the browser
+ *  probably by calling openUrlInBrowser below.
+*/
+function openLocalStagingSiteInBrowser(_app: App, d: DFile): void {
+  // openUrlInBrowser
+  new Notice(`Open ${d.basename} staging in browser (not!)`);
+}
+
+/** Placeholder: Open the local Public Site in the browser
+ *  probably by calling openUrlInBrowser below.
+*/
+function openLocalPublicSiteInBrowser(_app: App, d: DFile): void {
+  // openUrlInBrowser()
+  new Notice(`Open ${d.basename} public in browser (not!)`);
+}
+
+/** Placeholder: Open the destination URL in the browser
+ *  probably by calling openUrlInBrowser below.
+*/
+function openDestinationUrlInBrowser(_app: App, d: DFile): void {
+  // openUrlInBrowser()
+  new Notice(`Open ${d.basename} destination URL in browser (not!)`);
 }
 
 /******************************************************/

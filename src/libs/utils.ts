@@ -7,8 +7,13 @@
  * See the LICENSE file in the repository root.
 */
 
-import { App, TFile } from "obsidian";
+import { App, Notice, TFile } from "obsidian";
 import { DFile } from "./types.js";
+
+/** Placeholder: open a resource url in the default browser. */
+export function openUrlInBrowser(_app: App, d: DFile): void {
+  new Notice(`Open a given url in browser (not!)`);
+}
 
 /**************************/
 /* Files / Folder *********/
@@ -31,6 +36,13 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
     await app.workspace.openLinkText(file.path, file.path, true);
   }
   (app as any).setting.close();
+}
+
+/**
+ * Open the folder in the system explorere
+ */
+export async function openFolder(app: App, d: DFile): Promise<void> {
+  new Notice(`Open a folder in the system explorer (not!)`);
 }
 
 /**************************/

@@ -7,6 +7,9 @@
  * See the LICENSE file in the repository root.
 */
 
+import fs from 'fs';
+import path from 'path';
+
 import { App, 
          FileSystemAdapter, 
          Notice, 
@@ -14,10 +17,16 @@ import { App,
          Setting, 
          SettingDefinitionItem } from 'obsidian';
 
+import { emptyFolder,
+         isUnsafeFolder,
+         openHtmlFileInBrowser,
+         openMdFile, 
+         openPathInNativeApp, 
+         openUrlInBrowser, 
+         initViewFolder } from './utils.js';
+
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, SiteAction } from './types.js';
-import { openMdFile, openFolder, openUrlInBrowser, initViewFolder } from './utils.js'
-import { resolveQuery } from './queries.js';
 import { buildSite } from './sites.js';
 
 import MemPal from '../main.js';
@@ -84,13 +93,13 @@ export async function saveSettings(plugin: MemPal) {
 
 const SITE_ACTIONS: SiteAction[] = [
   { 
-    step: 0,
+    step: 1,
     icon: 'plus-square', 
     tooltip: 'Init View and Project Folders', 
     run: initViewFolder
   },
   { 
-    step: 1,
+    step: 2,
     icon: 'square-arrow-out-up-right', 
     tooltip: 'Open Markdown file in Obsidian', 
     run: openMdFile 
@@ -102,43 +111,43 @@ const SITE_ACTIONS: SiteAction[] = [
     run: openProjectFolder
   },
   { 
-    step: 2,
+    step: 4,
     icon: 'folder-open', 
     tooltip: 'Open View Folder in System Explorer', 
     run: openViewFolder
   },
   { 
-    step: 3,
+    step: 5,
     icon: 'eye', 
     tooltip: 'Open Site in HTML Leaf', 
     run: openSiteInHtmlLeaf 
   },
   { 
-    step: 4,
+    step: 6,
     icon: 'hammer', 
     tooltip: 'Copy Files to Temp + Pass via EJS to Staging', 
     run: buildSite
   },
   { 
-    step: 5,
+    step: 7,
     icon: 'binoculars', 
     tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
     run: openLocalStagingSiteInBrowser
   },
   { 
-    step: 6,
+    step: 8,
     icon: 'rocket', 
     tooltip: 'Copy Files from Staging to Public', 
     run: deploySite
   },
   { 
-    step: 7,
+    step: 9,
     icon: 'binoculars', 
     tooltip: 'Open Public Site in Browser, i.e. /var/www/site-slug/public_html/index.html', 
     run: openLocalPublicSiteInBrowser
   },
   { 
-    step: 8,
+    step: 10,
     icon: 'globe', 
     tooltip: 'Open Destination URL in Browser', 
     run: openDestinationUrlInBrowser 
@@ -150,51 +159,73 @@ function openSiteInHtmlLeaf(_app: App, d: DFile): void {
   new Notice(`Open ${d.basename} in HTML Leaf (not!)`);
 }
 
-/** Open the View folder. */
+/** Open the View folder (inside the vault). */
 function openViewFolder(app: App, d: DFile, settings: MemPalSettings): void {
-  new Notice(`Open ${d.basename} View Folder in System Explorer`);
   const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
-  const folderPath = `${vaultRoot}/${settings.viewsRootFolder}/${d.fm.slug}`;
-  openFolder(folderPath);
+  openPathInNativeApp(`${vaultRoot}/${settings.viewsRootFolder || 'Views'}/${d.fm.slug}`);
+  new Notice(`Open ${d.basename} View Folder in System Explorer`);
 }
 
-/** Open the Project folder. This assumes a projects folder outside the vault, 
- * so it expects an absolute path.
- */
-function openProjectFolder(app: App, d: DFile, settings: MemPalSettings): void {
+/** Open the Project folder (absolute path, outside the vault). */
+function openProjectFolder(_app: App, d: DFile, settings: MemPalSettings): void {
+  openPathInNativeApp(`${settings.projectsRootFolder}/${d.fm.slug}`);
   new Notice(`Open ${d.basename} Project Folder in System Explorer`);
-  const folderPath = `${settings.projectsRootFolder}/${d.fm.slug}`;
-  openFolder(folderPath);
 }
 
-/** Placeholder: copy the files from staging to the public folder. */
-function deploySite(_app: App, d: DFile): void {
-  new Notice(`Deploy ${d.basename} site from staging to public (not!)`);
-}
-
-/** Placeholder: Open the local Staging Site in the browser
- *  probably by calling openUrlInBrowser below.
-*/
+/** Open the staging build's index.html in the browser. */
 function openLocalStagingSiteInBrowser(_app: App, d: DFile): void {
-  // openUrlInBrowser
-  new Notice(`Open ${d.basename} staging in browser (not!)`);
+  openHtmlFileInBrowser(`${String(d.fm.stagingFolder ?? '').trim()}/index.html`);
+  new Notice(`Open ${d.basename} staging in browser`);
 }
 
-/** Placeholder: Open the local Public Site in the browser
- *  probably by calling openUrlInBrowser below.
-*/
+/** Open the public build's index.html in the browser. */
 function openLocalPublicSiteInBrowser(_app: App, d: DFile): void {
-  // openUrlInBrowser()
-  new Notice(`Open ${d.basename} public in browser (not!)`);
+  openHtmlFileInBrowser(`${String(d.fm.publicFolder ?? '').trim()}/index.html`);
+  new Notice(`Open ${d.basename} public in browser`);
 }
 
-/** Placeholder: Open the destination URL in the browser
- *  probably by calling openUrlInBrowser below.
-*/
+/** Open the destination URL (e.g. jennerhanni.net) in the browser. */
 function openDestinationUrlInBrowser(_app: App, d: DFile): void {
-  // openUrlInBrowser()
-  new Notice(`Open ${d.basename} destination URL in browser (not!)`);
+  openUrlInBrowser(String(d.fm.destUrl ?? ''));
+  new Notice(`Open ${d.basename} destination URL in browser`);
 }
+
+/** Copy the staging build into the public folder, replacing its contents. */
+async function deploySite(app: App, d: DFile): Promise<void> {
+  const stagingFolder = String(d.fm.stagingFolder ?? '').trim();
+  const publicFolder = String(d.fm.publicFolder ?? '').trim();
+  if (!stagingFolder || !publicFolder) {
+    new Notice('Deploy aborted: stagingFolder or publicFolder is not set.');
+    return;
+  }
+
+  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
+  const staging = path.resolve(stagingFolder);
+  const pub = path.resolve(publicFolder);
+
+  if (isUnsafeFolder(pub, vaultRoot)) {
+    new Notice(`Deploy aborted: refusing to empty unsafe public folder ${pub}`);
+    return;
+  }
+  if (staging === pub || pub.startsWith(staging + path.sep) || staging.startsWith(pub + path.sep)) {
+    new Notice('Deploy aborted: staging and public folders must not overlap.');
+    return;
+  }
+  if (!fs.existsSync(staging) || (await fs.promises.readdir(staging)).length === 0) {
+    new Notice('Deploy aborted: staging is missing or empty (build first).');
+    return;
+  }
+
+  try {
+    await emptyFolder(pub);
+    await fs.promises.cp(staging, pub, { recursive: true });
+    new Notice(`Deployed ${d.basename} to ${pub}`);
+  } catch (err) {
+    console.error('MemPal: deploy failed', err);
+    new Notice('Deploy failed (see console).');
+  }
+}
+
 
 /******************************************************/
 /** The plugin's tab in the Obsidian settings window. */
@@ -446,7 +477,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
             name: 'Destination Property',
             desc: 'The property to which the defined Keyword wikilink will be appended.',
             control: {
-              type: 'folder',
+              type: 'text',
               key: 'orphanNoteProperty',
               placeholder: 'describedBy'
             },

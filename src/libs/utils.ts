@@ -9,36 +9,79 @@
 
 import * as fs from 'fs';
 import * as os from 'os';
+import path from 'path';
 import { spawn } from 'child_process';
 
-import { App, normalizePath, Notice, TFile } from "obsidian";
+import { App, FileSystemAdapter, normalizePath, Notice, TFile } from "obsidian";
 import { DFile, MemPalSettings } from "./types.js";
 
-/** Placeholder: open a resource url in the default browser. */
-export function openUrlInBrowser(_app: App, d: DFile): void {
-  new Notice(`Open a given url in browser (not!)`);
+/**************************/
+/* Deploy *****************/
+/**************************/
+
+/** True if emptying/overwriting this folder would be dangerous. */
+export function isUnsafeFolder(folder: string, vaultRoot: string): boolean {
+  const resolved = path.resolve(folder);
+  const vault = path.resolve(vaultRoot);
+  return (
+    resolved === path.parse(resolved).root ||
+    resolved === vault ||
+    vault.startsWith(resolved + path.sep) ||
+    resolved === os.homedir() ||
+    resolved.split(path.sep).filter(Boolean).length < 3
+  );
 }
 
-/**
- * Opens a path in the OS file manager.
- * Creates the directory first if it does not exist.
- *
- * Spawns the platform opener detached rather than using Electron's
- * `shell.openPath`, which on Linux awaits the launched process's exit —
- * if the file manager doesn't hand off to an existing daemon and stays
- * attached in the foreground, that await hangs until the window is closed.
- * @param path - Absolute filesystem path to open.
- */
-export async function openPathInNativeApp(path: string) {
-  if (!fs.existsSync(path)) {
-    fs.mkdirSync(path, { recursive: true });
+/** Deletes everything inside a folder, keeping the folder itself. */
+export async function emptyFolder(folder: string): Promise<void> {
+  await fs.promises.mkdir(folder, { recursive: true });
+  for (const entry of await fs.promises.readdir(folder)) {
+    await fs.promises.rm(path.join(folder, entry), { recursive: true, force: true });
   }
+}
 
+/**************************/
+/* Open *******************/
+/**************************/
+
+/** Spawns the platform opener detached. Works for folders, files and URLs. */
+function openWithSystem(target: string): void {
   const opener = os.platform() === 'darwin' ? 'open'
     : os.platform() === 'win32' ? 'explorer'
     : 'xdg-open';
+  spawn(opener, [target], { detached: true, stdio: 'ignore' }).unref();
+}
 
-  spawn(opener, [path], { detached: true, stdio: 'ignore' }).unref();
+/** Opens a folder in the OS file manager, creating it first if missing. */
+export function openPathInNativeApp(folderPath: string): void {
+  if (!fs.existsSync(folderPath)) {
+    fs.mkdirSync(folderPath, { recursive: true });
+  }
+  openWithSystem(folderPath);
+}
+
+/** Opens an existing local HTML file in the default browser. */
+export function openHtmlFileInBrowser(filePath: string): void {
+  if (!fs.existsSync(filePath)) {
+    new Notice(`Not found (build first?): ${filePath}`);
+    return;
+  }
+  openWithSystem(filePath);
+}
+
+/** Opens a web address in the default browser. Adds https:// if no scheme is given. */
+export function openUrlInBrowser(url: string): void {
+  const trimmed = url.trim();
+  if (!trimmed) {
+    new Notice('No URL set.');
+    return;
+  }
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  if (!/^https?:\/\//i.test(withScheme)) {
+    new Notice(`Refusing to open non-web URL: ${withScheme}`);
+    return;
+  }
+  openWithSystem(withScheme);
 }
 
 /**************************/
@@ -62,13 +105,6 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
     await app.workspace.openLinkText(file.path, file.path, true);
   }
   (app as any).setting.close();
-}
-
-/**
- * Open the folder in the system explorer
- */
-export async function openFolder(folderPath: string): Promise<void> {
-  await openPathInNativeApp(folderPath);
 }
 
 /* Creates /<viewsRootFolder>/<slug>/ with its 1-html, 2-pdf and 3-epub subfolders.

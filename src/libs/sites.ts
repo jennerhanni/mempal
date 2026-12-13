@@ -13,6 +13,7 @@ import { App, FileSystemAdapter, Notice } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
+import { emptyFolder, isUnsafeFolder } from './utils.js';
 
 const INDEX_CLASS_TYPE = '🔑 System Project';
 
@@ -69,22 +70,11 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
   // 2. empty the staging folder (contents only), with safety guards
   const resolvedStaging = path.resolve(stagingFolder);
-  const resolvedVault = path.resolve(vaultRoot);
-  const unsafe =
-    resolvedStaging === path.parse(resolvedStaging).root ||
-    resolvedStaging === resolvedVault ||
-    resolvedVault.startsWith(resolvedStaging + path.sep) ||
-    resolvedStaging === os.homedir() ||
-    resolvedStaging.split(path.sep).filter(Boolean).length < 3;
-  if (unsafe) {
+  if (isUnsafeFolder(resolvedStaging, vaultRoot)) {
     new Notice(`Build aborted: refusing to empty unsafe staging folder ${resolvedStaging}`);
     return;
   }
-
-  await fs.promises.mkdir(resolvedStaging, { recursive: true });
-  for (const entry of await fs.promises.readdir(resolvedStaging)) {
-    await fs.promises.rm(path.join(resolvedStaging, entry), { recursive: true, force: true });
-  }
+  await emptyFolder(resolvedStaging);
 
   // 3. render each file through layout.ejs
   let written = 0;

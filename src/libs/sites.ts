@@ -100,6 +100,13 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
       continue;
     }
 
+    const viewHtmlFolder = path.join(
+        vaultRoot,
+        settings.viewsRootFolder || 'Views',
+        String(d.fm.slug),
+        '1-html',
+    );
+
     try {
       const html = await ejs.renderFile(layoutPath, {
         site: d,
@@ -107,6 +114,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
         fm: f.fm,
         body: f.body,
         files,
+        viewHtmlFolder
       });
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');

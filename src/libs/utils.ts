@@ -7,7 +7,31 @@
  * See the LICENSE file in the repository root.
 */
 
-import { TFile } from "obsidian";
+import { App, TFile } from "obsidian";
+import { DFile } from "./types.js";
+
+/**************************/
+/* Files / Folder *********/
+/**************************/
+
+/**
+ * Opens the site's file in a new tab, using the original openLinkText
+ * if a patched version has been installed on the workspace.
+ * @param app - Obsidian App instance.
+ * @param d - The View file's DFile.
+ */
+export async function openMdFile(app: App, d: DFile): Promise<void> {
+  const file = d.tFile;
+  if (!(file instanceof TFile)) return;
+  const workspaceAny = app.workspace as any;
+  const original = workspaceAny._mempalOriginalOpenLinkText;
+  if (typeof original === 'function') {
+    await original.call(app.workspace, file.path, file.path, true);
+  } else {
+    await app.workspace.openLinkText(file.path, file.path, true);
+  }
+  (app as any).setting.close();
+}
 
 /**************************/
 /* Normalize **************/

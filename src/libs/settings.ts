@@ -9,17 +9,16 @@
 
 import { App, 
          Notice, 
-         Plugin, 
          PluginSettingTab, 
          Setting, 
-         SettingDefinitionItem } from 'obsidian';
+         SettingDefinitionItem,
+         TFile } from 'obsidian';
+
 import { getDFilesFromQuery } from './search.js';
-import { MemPalSettings } from './types.js';
+import { DFile, MemPalSettings, SiteAction } from './types.js';
+import { openMdFile } from './utils.js'
 
 import MemPal from '../main.js';
-
-/* Font Awesome icons */
-const SITE_ICONS = ['file-text', 'folder-open', 'hammer', 'globe', 'external-link'];
 
 /*****************************************************/
 /** Specifies the factory defaults for all settings. */
@@ -71,6 +70,59 @@ export async function loadSettings(plugin: MemPal) {
 
 export async function saveSettings(plugin: MemPal) {
   await plugin.saveData(plugin.settings);
+}
+
+
+/******************************************/
+/** Actions and icons for the Sites list. */
+/******************************************/
+
+const SITE_ACTIONS: SiteAction[] = [
+  { 
+    icon: 'square-arrow-out-up-right', 
+    tooltip: 'Open file in new tab', 
+    run: openMdFile 
+  },
+  { 
+    icon: 'folder-open', 
+    tooltip: 'Open site folder', 
+    run: openSiteFolder 
+  },
+  { 
+    icon: 'hammer', 
+    tooltip: 'Build site', 
+    run: buildSite 
+  },
+  { 
+    icon: 'globe', 
+    tooltip: 'Open site in browser', 
+    run: openSiteInBrowser 
+  },
+  { 
+    icon: 'external-link', 
+    tooltip: 'Open external link', 
+    run: openSiteExternal 
+  },
+];
+
+/** Placeholder: open the site's folder. */
+function openSiteFolder(_app: App, d: DFile): void {
+  new Notice(`Open folder for ${d.basename} (not!)`);
+}
+
+/** Placeholder: build the site. */
+function buildSite(_app: App, d: DFile): void {
+  new Notice(`Build site for ${d.basename} (not!)`);
+}
+
+/** Placeholder: open the published site. */
+function openSiteInBrowser(_app: App, d: DFile): void {
+  new Notice(`Open site for ${d.basename} in browser (not!)`);
+}
+
+/** Placeholder: open an external link for the site. */
+function openSiteExternal(_app: App, d: DFile): void {
+  new Notice(`Open external link for ${d.basename} (not!)`);
 }
 
 /******************************************************/
@@ -340,29 +392,30 @@ export class MemPalSettingsTab extends PluginSettingTab {
             }
           }
         ]
-      },{
-          type: 'list',
-          heading: 'Manage Sites',
-          emptyState: 'No sites yet.',
-          items: getDFilesFromQuery('all-views').map((d) => {
-            const slug = String(d.fm['slug'] ?? d.basename);
-            const title = String(d.fm['title'] ?? '');
-            return {
-              name: slug,
-              searchable: true,
-              render: (setting: Setting) => {
-                setting.setName(slug).setDesc(title);
-                SITE_ICONS.forEach((icon, i) => {
-                  setting.addExtraButton((btn) =>
-                    btn.setIcon(icon)
-                      .setTooltip(`Action ${i + 1}`)
-                      .onClick(() => new Notice(String(i + 1)))
-                  );
-                });
-              },
-            };
-          }),
-        }
+      },
+      {
+        type: 'list',
+        heading: 'Manage Sites',
+        emptyState: 'No sites yet.',
+        items: getDFilesFromQuery('all-views').map((d) => {
+          const slug = String(d.fm['slug'] ?? d.basename);
+          const title = String(d.fm['title'] ?? '');
+          return {
+            name: slug,
+            searchable: true,
+            render: (setting: Setting) => {
+              setting.setName(slug).setDesc(title);
+              for (const action of SITE_ACTIONS) {
+                setting.addExtraButton((btn) =>
+                  btn.setIcon(action.icon)
+                    .setTooltip(action.tooltip)
+                    .onClick(() => { void action.run(this.app, d); })
+                );
+              }
+            },
+          };
+        }),
+      }
     ];
   }
 }

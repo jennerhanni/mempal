@@ -7,7 +7,7 @@
  * See the LICENSE file in the repository root.
 */
 
-import { TFile } from "obsidian";
+import { App, TFile } from "obsidian";
 
 /****************************************************/
 /* This interface defines the full plugin settings  */
@@ -78,4 +78,11 @@ export interface DFile {
   basename: string;
   fm: Record<string, any>;
   body: string;
+}
+
+/** A row action in settings: an icon button that receives the site's DFile when clicked. */
+export interface SiteAction {
+  icon: string;
+  tooltip: string;
+  run: (app: App, d: DFile) => void | Promise<void>;
 }

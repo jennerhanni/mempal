@@ -14,33 +14,12 @@ import { App,
          Setting, 
          SettingDefinitionItem } from 'obsidian';
 import { getDFilesFromQuery } from './search.js';
+import { MemPalSettings } from './types.js';
 
 import MemPal from '../main.js';
 
 /* Font Awesome icons */
 const SITE_ICONS = ['file-text', 'folder-open', 'hammer', 'globe', 'external-link'];
-
-/****************************************************/
-/* This interface defines the full plugin settings  */
-/* object written to or read from data.json. 		*/
-/****************************************************/
-
-export interface MemPalSettings {
-  enabled: boolean;
-  mode: 'fast' | 'thorough';
-  initAlternateFolder: string;
-  initUseDataFolder: boolean;
-  templatesSourceFolder: string;
-  ertDestFolder: string;
-  ertStripBrackets: boolean;
-  ertExportCustomTemplates: string;
-  orphanNoteProperty: string;
-  orphanNoteKeyword: string;
-  reorderCustomTemplates: string;
-  properties: string[];
-  templates: string[];
-  views: string[];
-}
 
 /*****************************************************/
 /** Specifies the factory defaults for all settings. */
@@ -269,7 +248,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
         type: 'list',
         heading: 'Manage Properties',
         emptyState: 'No properties yet.',
-        items: this.plugin.settings.properties.map((propertySlug) => ({
+        items: this.plugin.settings.properties.map((propertySlug: string) => ({
           name: propertySlug,
           searchable: true,
         })),
@@ -278,7 +257,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
         type: 'list',
         heading: 'Manage Resource Templates',
         emptyState: 'No templates yet.',
-        items: this.plugin.settings.templates.map((templateSlug) => ({
+        items: this.plugin.settings.templates.map((templateSlug: string) => ({
           name: templateSlug,
           searchable: true,
         })),

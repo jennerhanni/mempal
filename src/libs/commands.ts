@@ -13,6 +13,7 @@ import {
 	type MarkdownFileInfo ,
   Notice
 } from 'obsidian';
+
 import { openSettings } from './settings.js';
 import { ExampleModal } from '../modals/example.js'
 

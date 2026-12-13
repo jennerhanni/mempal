@@ -1,0 +1,81 @@
+/*
+ * MemPal Plugin for Obsidian
+ * Copyright (c) 2026 Jenner Hanni
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Licensed under the GNU General Public License v3.0.
+ * See the LICENSE file in the repository root.
+*/
+
+import { TFile } from "obsidian";
+
+/****************************************************/
+/* This interface defines the full plugin settings  */
+/* object written to or read from data.json. 		*/
+/****************************************************/
+
+export interface MemPalSettings {
+  enabled: boolean;
+  mode: 'fast' | 'thorough';
+  initAlternateFolder: string;
+  initUseDataFolder: boolean;
+  templatesSourceFolder: string;
+  ertDestFolder: string;
+  ertStripBrackets: boolean;
+  ertExportCustomTemplates: string;
+  orphanNoteProperty: string;
+  orphanNoteKeyword: string;
+  reorderCustomTemplates: string;
+  properties: string[];
+  templates: string[];
+  views: string[];
+}
+
+/** Comparison operators supported by a {@link Condition}, matching Bases property filters. */
+export type Operator =
+  | 'is' | 'isNot'
+  | 'startsWith' | 'doesNotStartWith'
+  | 'endsWith' | 'doesNotEndWith'
+  | 'isEmpty' | 'isNotEmpty'
+  | 'contains' | 'doesNotContain'
+  | 'containsAllOf' | 'doesNotContainAllOf'
+  | 'containsAnyOf' | 'doesNotContainAnyOf';
+
+/** A single frontmatter property test. */
+export interface Condition {
+  /** Frontmatter property name (case-insensitive). */
+  property: string;
+  /** Operator to apply. */
+  op: Operator;
+  /** Target value(s). Omitted for `isEmpty` and `isNotEmpty`. */
+  value?: string | string[];
+}
+
+/** A logical group combining child nodes with `and`, `or`, or `not`. */
+export interface Group {
+  op: 'and' | 'or' | 'not';
+  children: QueryNode[];
+}
+
+/** A node in a query tree: either a {@link Condition} or a {@link Group}. */
+export type QueryNode = Condition | Group;
+
+/** A declarative query: an optional filter tree and an optional sort. */
+export interface QueryDef {
+  /** Filter tree. When omitted, all indexed files match. */
+  where?: QueryNode;
+  /** Sort key (a property name, `basename`, or `path`) and direction. */
+  sort?: { key: string; direction: 'asc' | 'desc' };
+}
+
+/**
+ * DFile stores path, basename, frontmatter, and body. `tFile` is null when,
+ * for example, storing CSV import rows without an associated existing vault file.
+ */
+export interface DFile {
+  tFile: TFile | null;
+  path: string;
+  basename: string;
+  fm: Record<string, any>;
+  body: string;
+}

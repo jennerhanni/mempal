@@ -9,55 +9,8 @@
 
 import { App, Plugin, TAbstractFile, TFile } from 'obsidian';
 import { resolveQuery } from './queries.js';
-
-/** Comparison operators supported by a {@link Condition}, matching Bases property filters. */
-export type Operator =
-  | 'is' | 'isNot'
-  | 'startsWith' | 'doesNotStartWith'
-  | 'endsWith' | 'doesNotEndWith'
-  | 'isEmpty' | 'isNotEmpty'
-  | 'contains' | 'doesNotContain'
-  | 'containsAllOf' | 'doesNotContainAllOf'
-  | 'containsAnyOf' | 'doesNotContainAnyOf';
-
-/** A single frontmatter property test. */
-export interface Condition {
-  /** Frontmatter property name (case-insensitive). */
-  property: string;
-  /** Operator to apply. */
-  op: Operator;
-  /** Target value(s). Omitted for `isEmpty` and `isNotEmpty`. */
-  value?: string | string[];
-}
-
-/** A logical group combining child nodes with `and`, `or`, or `not`. */
-export interface Group {
-  op: 'and' | 'or' | 'not';
-  children: QueryNode[];
-}
-
-/** A node in a query tree: either a {@link Condition} or a {@link Group}. */
-export type QueryNode = Condition | Group;
-
-/** A declarative query: an optional filter tree and an optional sort. */
-export interface QueryDef {
-  /** Filter tree. When omitted, all indexed files match. */
-  where?: QueryNode;
-  /** Sort key (a property name, `basename`, or `path`) and direction. */
-  sort?: { key: string; direction: 'asc' | 'desc' };
-}
-
-/**
- * DFile stores path, basename, frontmatter, and body. `tFile` is null when,
- * for example, storing CSV import rows without an associated existing vault file.
- */
-export interface DFile {
-  tFile: TFile | null;
-  path: string;
-  basename: string;
-  fm: Record<string, any>;
-  body: string;
-}
+import { Condition, DFile, Group, Operator, QueryDef, QueryNode } from './types.js';
+import { normalize, flatten, linkForm, union, intersect } from './utils.js'
 
 /**
  * Reads Obsidian's "Excluded files" setting (`userIgnoreFilters`).
@@ -96,83 +49,11 @@ const NEGATION: Partial<Record<Operator, Operator>> = {
 };
 
 /**
- * Normalizes a string for comparison: NFC, strips variation selectors and
- * zero-width characters, trims, and lowercases.
- * @param s - Input string.
- * @returns The normalized string.
- */
-function normalize(s: string): string {
-  return s
-    .normalize('NFC')
-    .replace(/[\uFE00-\uFE0F\u200B\uFEFF]/g, '')
-    .trim()
-    .toLowerCase();
-}
-
-/**
- * Extracts the normalized link target from a value, stripping brackets,
- * alias, heading, block reference, folder path, and `.md` extension.
- * @param s - A raw value such as `[[Folder/Note#Heading|Alias]]`.
- * @returns The normalized basename-style link target.
- */
-function linkForm(s: string): string {
-  let inner = /\[\[([^\]]*)\]\]/.exec(s)?.[1] ?? s;
-  inner = inner.replace(/[|#^].*$/, '');
-  inner = inner.slice(inner.lastIndexOf('/') + 1);
-  inner = inner.replace(/\.md$/i, '');
-  return normalize(inner);
-}
-
-/**
- * Recursively flattens a frontmatter value into trimmed, non-empty strings.
- * Null values and non-array objects are skipped.
- * @param v - Any frontmatter value.
- * @param out - Array that receives the flattened strings.
- */
-function flatten(v: unknown, out: string[]): void {
-  if (v === null || v === undefined) return;
-  if (Array.isArray(v)) {
-    for (const item of v) flatten(item, out);
-    return;
-  }
-  if (typeof v === 'object') return;
-  const s = String(v).trim();
-  if (s) out.push(s);
-}
-
-/**
  * Type guard distinguishing a {@link Group} from a {@link Condition}.
  * @param n - Query node.
  */
 function isGroup(n: QueryNode): n is Group {
   return 'children' in n;
-}
-
-/**
- * Returns the union of several file sets.
- * @param sets - Sets to merge.
- * @returns A new set; inputs are not modified.
- */
-function union(sets: Iterable<Set<TFile>>): Set<TFile> {
-  const out = new Set<TFile>();
-  for (const s of sets) for (const f of s) out.add(f);
-  return out;
-}
-
-/**
- * Returns the intersection of several file sets, iterating the smallest first.
- * @param sets - Sets to intersect.
- * @returns A new set; empty if `sets` is empty.
- */
-function intersect(sets: Set<TFile>[]): Set<TFile> {
-  const sorted = [...sets].sort((a, b) => a.size - b.size);
-  const [smallest, ...rest] = sorted;
-  const out = new Set<TFile>();
-  if (!smallest) return out;
-  for (const f of smallest) {
-    if (rest.every(s => s.has(f))) out.add(f);
-  }
-  return out;
 }
 
 /** Per-file index data: normalized value keys and sort keys, by property. */

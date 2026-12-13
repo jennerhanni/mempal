@@ -17,13 +17,12 @@ import {
   loadSettings,
   saveSettings,
   openSettings,
-	DEFAULT_SETTINGS,
-	type MemPalSettings,
 	MemPalSettingsTab,
 } from './libs/settings.js';
 
 import { registerCommands } from './libs/commands.js';
 import { initSearch } from './libs/search.js';  
+import { MemPalSettings } from './libs/types.js';
 
 /**************************************************************************/
 /* This is the plugin's entry point. Obsidian creates one instance of     */

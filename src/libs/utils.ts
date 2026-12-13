@@ -1,0 +1,92 @@
+/*
+ * MemPal Plugin for Obsidian
+ * Copyright (c) 2026 Jenner Hanni
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * Licensed under the GNU General Public License v3.0.
+ * See the LICENSE file in the repository root.
+*/
+
+import { TFile } from "obsidian";
+
+/**************************/
+/* Normalize **************/
+/**************************/
+
+/**
+ * Normalizes a string for comparison: NFC, strips variation selectors and
+ * zero-width characters, trims, and lowercases.
+ * @param s - Input string.
+ * @returns The normalized string.
+ */
+export function normalize(s: string): string {
+  return s
+    .normalize('NFC')
+    .replace(/[\uFE00-\uFE0F\u200B\uFEFF]/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+/**
+ * Extracts the normalized link target from a value, stripping brackets,
+ * alias, heading, block reference, folder path, and `.md` extension.
+ * @param s - A raw value such as `[[Folder/Note#Heading|Alias]]`.
+ * @returns The normalized basename-style link target.
+ */
+export function linkForm(s: string): string {
+  let inner = /\[\[([^\]]*)\]\]/.exec(s)?.[1] ?? s;
+  inner = inner.replace(/[|#^].*$/, '');
+  inner = inner.slice(inner.lastIndexOf('/') + 1);
+  inner = inner.replace(/\.md$/i, '');
+  return normalize(inner);
+}
+
+/**
+ * Recursively flattens a frontmatter value into trimmed, non-empty strings.
+ * Null values and non-array objects are skipped.
+ * @param v - Any frontmatter value.
+ * @param out - Array that receives the flattened strings.
+ */
+export function flatten(v: unknown, out: string[]): void {
+  if (v === null || v === undefined) return;
+  if (Array.isArray(v)) {
+    for (const item of v) flatten(item, out);
+    return;
+  }
+  if (typeof v === 'object') return;
+  const s = String(v).trim();
+  if (s) out.push(s);
+}
+
+/*********************/
+/* Sets **************/
+/*********************/
+
+/**
+ * Returns the union of several file sets.
+ * @param sets - Sets to merge.
+ * @returns A new set; inputs are not modified.
+ */
+export function union(sets: Iterable<Set<TFile>>): Set<TFile> {
+  const out = new Set<TFile>();
+  for (const s of sets) for (const f of s) out.add(f);
+  return out;
+}
+
+/**
+ * Returns the intersection of several file sets, iterating the smallest first.
+ * @param sets - Sets to intersect.
+ * @returns A new set; empty if `sets` is empty.
+ */
+export function intersect(sets: Set<TFile>[]): Set<TFile> {
+  const sorted = [...sets].sort((a, b) => a.size - b.size);
+  const [smallest, ...rest] = sorted;
+  const out = new Set<TFile>();
+  if (!smallest) return out;
+  for (const f of smallest) {
+    if (rest.every(s => s.has(f))) out.add(f);
+  }
+  return out;
+}
+
+

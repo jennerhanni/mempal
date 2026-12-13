@@ -26,6 +26,7 @@ export interface MemPalSettings {
   orphanNoteProperty: string;
   orphanNoteKeyword: string;
   reorderCustomTemplates: string;
+  viewsRootFolder: string;
   properties: string[];
   templates: string[];
   views: string[];
@@ -85,5 +86,5 @@ export interface SiteAction {
   step: number;
   icon: string;
   tooltip: string;
-  run: (app: App, d: DFile) => void | Promise<void>;
+  run: (app: App, d: DFile, settings: MemPalSettings) => void | Promise<void>;
 }

@@ -36,6 +36,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   orphanNoteProperty: 'describedBy',
   orphanNoteKeyword: '🔑 Orphaned Note',
   reorderCustomTemplates: '',
+  viewsRootFolder: 'Views',
   properties: [],
   templates: [],
   views: []
@@ -81,7 +82,7 @@ const SITE_ACTIONS: SiteAction[] = [
   { 
     step: 0,
     icon: 'plus-square', 
-    tooltip: 'Init View Folder', 
+    tooltip: 'Init View and Project Folders', 
     run: initViewFolder
   },
   { 
@@ -93,7 +94,7 @@ const SITE_ACTIONS: SiteAction[] = [
   { 
     step: 2,
     icon: 'folder-open', 
-    tooltip: 'Open Site Folder in System Explorer', 
+    tooltip: 'Open Project Folder in System Explorer', 
     run: openFolder
   },
   { 
@@ -442,6 +443,21 @@ export class MemPalSettingsTab extends PluginSettingTab {
           }
         ]
       },
+      { 
+        type: 'group', 
+        heading: 'Set Site Base Folders', 
+        items: [
+          {
+            name: 'View Folder',
+            desc: 'Override the default Views vault folder.',
+            control: {
+              type: 'folder',
+              key: 'viewsRootFolder',
+              placeholder: 'Views'
+            },
+          },
+        ]
+      },
       {
         type: 'list',
         heading: 'Manage Sites',
@@ -458,7 +474,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
                 setting.addExtraButton((btn) =>
                   btn.setIcon(action.icon)
                     .setTooltip(action.tooltip)
-                    .onClick(() => { void action.run(this.app, d); })
+                    .onClick(() => { void action.run(this.app, d, this.plugin.settings); })
                 );
               }
             },

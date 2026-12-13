@@ -7,12 +7,38 @@
  * See the LICENSE file in the repository root.
 */
 
-import { App, Notice, TFile } from "obsidian";
+import * as fs from 'fs';
+import * as os from 'os';
+import { spawn } from 'child_process';
+
+import { App, FileSystemAdapter, normalizePath, Notice, TFile } from "obsidian";
 import { DFile } from "./types.js";
 
 /** Placeholder: open a resource url in the default browser. */
 export function openUrlInBrowser(_app: App, d: DFile): void {
   new Notice(`Open a given url in browser (not!)`);
+}
+
+/**
+ * Opens a path in the OS file manager.
+ * Creates the directory first if it does not exist.
+ *
+ * Spawns the platform opener detached rather than using Electron's
+ * `shell.openPath`, which on Linux awaits the launched process's exit —
+ * if the file manager doesn't hand off to an existing daemon and stays
+ * attached in the foreground, that await hangs until the window is closed.
+ * @param path - Absolute filesystem path to open.
+ */
+export async function openPathInNativeApp(path: string) {
+  if (!fs.existsSync(path)) {
+    fs.mkdirSync(path, { recursive: true });
+  }
+
+  const opener = os.platform() === 'darwin' ? 'open'
+    : os.platform() === 'win32' ? 'explorer'
+    : 'xdg-open';
+
+  spawn(opener, [path], { detached: true, stdio: 'ignore' }).unref();
 }
 
 /**************************/
@@ -42,7 +68,48 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
  * Open the folder in the system explorere
  */
 export async function openFolder(app: App, d: DFile): Promise<void> {
-  new Notice(`Open a folder in the system explorer (not!)`);
+  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
+  const folderPath = `${vaultRoot}/Views/${d.fm.slug}`;
+  await openPathInNativeApp(folderPath);
+}
+
+/**
+ * Creates /Views/<slug>/ with its 1-html, 2-pdf and 3-epub subfolders.
+ * Folders that already exist are left untouched.
+ */
+export async function initViewFolder(app: App, d: DFile): Promise<void> {
+  const VIEW_SUBFOLDERS = ['1-html', '2-pdf', '3-epub'] as const;
+
+  const slug = d.fm.slug;
+  if (typeof slug !== 'string' || !slug.trim() || /[\\/]|^\.\.?$/.test(slug)) {
+    new Notice(`Cannot init ${d.basename}: missing or invalid "slug" in frontmatter.`);
+    return;
+  }
+
+  const base = normalizePath(`Views/${slug.trim()}`);
+  const paths = VIEW_SUBFOLDERS.map(s => `${base}/${s}`);
+  const created: string[] = [];
+  const failed: string[] = [];
+
+  for (const path of paths) {
+    try {
+      if (!(await app.vault.adapter.exists(path))) {
+        await app.vault.adapter.mkdir(path);
+        created.push(path);
+      }
+    } catch (err) {
+      console.error(`MemPal: failed to create ${path}`, err);
+      failed.push(path);
+    }
+  }
+
+  new Notice(
+    failed.length
+      ? `Failed to create: ${failed.join(', ')} (see console)`
+      : created.length
+        ? `Created ${created.length} folder(s) for ${slug}.`
+        : `View folder for ${slug} already exists.`
+  );
 }
 
 /**************************/

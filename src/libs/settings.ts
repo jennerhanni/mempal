@@ -16,7 +16,7 @@ import { App,
 
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, SiteAction } from './types.js';
-import { openMdFile, openFolder, openUrlInBrowser } from './utils.js'
+import { openMdFile, openFolder, openUrlInBrowser, initViewFolder } from './utils.js'
 
 import MemPal from '../main.js';
 
@@ -78,6 +78,12 @@ export async function saveSettings(plugin: MemPal) {
 /******************************************/
 
 const SITE_ACTIONS: SiteAction[] = [
+  { 
+    step: 0,
+    icon: 'plus-square', 
+    tooltip: 'Init View Folder', 
+    run: initViewFolder
+  },
   { 
     step: 1,
     icon: 'square-arrow-out-up-right', 

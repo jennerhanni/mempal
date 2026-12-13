@@ -8,6 +8,7 @@
 */
 
 import { App, 
+         FileSystemAdapter, 
          Notice, 
          PluginSettingTab, 
          Setting, 
@@ -36,6 +37,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   orphanNoteProperty: 'describedBy',
   orphanNoteKeyword: '🔑 Orphaned Note',
   reorderCustomTemplates: '',
+  projectsRootFolder: '/home/jenner/projects',
   viewsRootFolder: 'Views',
   properties: [],
   templates: [],
@@ -92,10 +94,16 @@ const SITE_ACTIONS: SiteAction[] = [
     run: openMdFile 
   },
   { 
-    step: 2,
+    step: 3,
     icon: 'folder-open', 
     tooltip: 'Open Project Folder in System Explorer', 
-    run: openFolder
+    run: openProjectFolder
+  },
+  { 
+    step: 2,
+    icon: 'folder-open', 
+    tooltip: 'Open View Folder in System Explorer', 
+    run: openViewFolder
   },
   { 
     step: 3,
@@ -138,6 +146,24 @@ const SITE_ACTIONS: SiteAction[] = [
 /** Placeholder: open the site in the HtmlLeaf. */
 function openSiteInHtmlLeaf(_app: App, d: DFile): void {
   new Notice(`Open ${d.basename} in HTML Leaf (not!)`);
+}
+
+/** Open the View folder. */
+function openViewFolder(app: App, d: DFile, settings: MemPalSettings): void {
+  new Notice(`Open ${d.basename} View Folder in System Explorer (not!)`);
+  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
+  const folderPath = `${vaultRoot}/${settings.viewsRootFolder}/${d.fm.slug}`;
+  openFolder(folderPath);
+}
+
+/** Open the Project folder. This assumes a projects folder outside the vault, 
+ * so it expects an absolute path.
+ */
+function openProjectFolder(app: App, d: DFile, settings: MemPalSettings): void {
+  new Notice(`Open ${d.basename} Project Folder in System Explorer (not!)`);
+  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
+  const folderPath = `${settings.projectsRootFolder}/${d.fm.slug}`;
+  openFolder(folderPath);
 }
 
 /** Placeholder: copy the files to temp folder 
@@ -448,12 +474,21 @@ export class MemPalSettingsTab extends PluginSettingTab {
         heading: 'Set Site Base Folders', 
         items: [
           {
-            name: 'View Folder',
+            name: 'Views Folder',
             desc: 'Override the default Views vault folder.',
             control: {
               type: 'folder',
               key: 'viewsRootFolder',
               placeholder: 'Views'
+            },
+          },
+          {
+            name: 'Projects Folder',
+            desc: 'Set the absolute system path of the Projects folder; this is usually best stored outside the vault. If stored in the vault, use the absolute path through the vault.',
+            control: {
+              type: 'folder',
+              key: 'projectsRootFolder',
+              placeholder: '/home/jenner/projects'
             },
           },
         ]

@@ -11,7 +11,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import { spawn } from 'child_process';
 
-import { App, FileSystemAdapter, normalizePath, Notice, TFile } from "obsidian";
+import { App, normalizePath, Notice, TFile } from "obsidian";
 import { DFile, MemPalSettings } from "./types.js";
 
 /** Placeholder: open a resource url in the default browser. */
@@ -65,16 +65,13 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
 }
 
 /**
- * Open the folder in the system explorere
+ * Open the folder in the system explorer
  */
-export async function openFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
-  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
-  const folderPath = `${vaultRoot}/${settings.viewsRootFolder}/${d.fm.slug}`;
+export async function openFolder(folderPath: string): Promise<void> {
   await openPathInNativeApp(folderPath);
 }
 
-/**
- * Creates /<viewsRootFolder>/<slug>/ with its 1-html, 2-pdf and 3-epub subfolders.
+/* Creates /<viewsRootFolder>/<slug>/ with its 1-html, 2-pdf and 3-epub subfolders.
  * Folders that already exist are left untouched.
  */
 export async function initViewFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {

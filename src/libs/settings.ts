@@ -119,11 +119,16 @@ const SITE_ACTIONS: SiteAction[] = [
     tooltip: 'Open View Folder in System Explorer', 
     run: openViewFolder
   },
-  { 
+  {
     step: 5,
-    icon: 'eye', 
-    tooltip: 'Open Site in HTML Leaf', 
-    run: openSiteInHtmlLeaf 
+    icon: 'eye',
+    tooltip: 'Open in HTML leaf',
+    closeSettings: true,
+    run: async (_app, d, _settings, plugin) => {
+      if (!d.tFile) return;
+      const leaf = await plugin.activateHtmlLeaf();
+      await leaf.goViewFile(d.tFile);
+    },
   },
   { 
     step: 6,
@@ -156,11 +161,6 @@ const SITE_ACTIONS: SiteAction[] = [
     run: openDestinationUrlInBrowser 
   },
 ];
-
-/** Placeholder: open the site in the HtmlLeaf. */
-function openSiteInHtmlLeaf(_app: App, d: DFile): void {
-  new Notice(`Open ${d.basename} in HTML Leaf (not!)`);
-}
 
 /** Open the View folder (inside the vault). */
 function openViewFolder(app: App, d: DFile, settings: MemPalSettings): void {
@@ -559,7 +559,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
                   btn.setIcon(action.icon)
                     .setTooltip(action.tooltip)
                     .onClick(async () => {
-                      await action.run(this.app, d, this.plugin.settings);
+                      await action.run(this.app, d, this.plugin.settings, this.plugin);
                       // close the settings window for actions that open a note
                       if (action.closeSettings) (this.app as any).setting.close();
                     })

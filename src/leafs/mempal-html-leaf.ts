@@ -9,9 +9,9 @@
           
 import ejs from 'ejs';
 
-import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
+import { ItemView, normalizePath, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import { DFile, HistoryEntry } from '../libs/types.js';
-import { findFileByBasename, hasLink, resolveLayoutPath } from '../libs/utils.js';
+import { findFileByBasename, getViewPaths, hasLink, resolveLayoutPath } from '../libs/utils.js';
 import { History } from '../libs/history.js';
 import { buildRenderData, getSiteFiles } from '../libs/render.js';
 import { buildViewHeader } from './view-header.js';
@@ -155,6 +155,22 @@ export class MemPalHtmlLeaf extends ItemView {
       body: '',
     };
   }
+
+  /** Rewrites vault-relative asset URLs so Obsidian can load them from the leaf. */
+  private resolveAssetUrls(root: HTMLElement) {
+    if (!this.site) return;
+    const { html } = getViewPaths(this.app, this.plugin.settings, this.site);
+    const base = normalizePath(
+      `${this.plugin.settings.viewsRootFolder || 'Views'}/${String(this.site.fm.slug)}/1-html`);
+
+    root.querySelectorAll<HTMLElement>('[src], [href]').forEach((el) => {
+      const attr = el.hasAttribute('src') ? 'src' : 'href';
+      const url = el.getAttribute(attr) ?? '';
+      // only touch asset URLs; leave page links and external URLs alone
+      if (!url.startsWith('asset/')) return;
+      el.setAttribute(attr, this.app.vault.adapter.getResourcePath(normalizePath(`${base}/${url}`)));
+    });
+  }
   
   /**
    * Renders a vault file into the leaf using the active view and global contexts.
@@ -195,6 +211,7 @@ export class MemPalHtmlLeaf extends ItemView {
         layout.layoutPath,
         buildRenderData(this.app, settings, this.site, dFile, files),
       );
+      this.resolveAssetUrls(body);
     } catch (err) {
       console.error('MemPal: leaf render failed', err);
       body.createEl('pre', { text: String(err) });

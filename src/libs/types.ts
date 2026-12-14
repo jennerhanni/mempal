@@ -8,6 +8,7 @@
 */
 
 import { App, TFile } from "obsidian";
+import type MemPal from '../main.js'
 
 /****************************************************/
 /* This interface defines the full plugin settings  */
@@ -101,5 +102,8 @@ export interface SiteAction {
   icon: string;
   tooltip: string;
   closeSettings?: boolean;
-  run: (app: App, d: DFile, settings: MemPalSettings) => void | Promise<void>;
+  run: (app: App, 
+        d: DFile, 
+        settings: MemPalSettings, 
+        plugin: MemPal) => void | Promise<void>;
 }

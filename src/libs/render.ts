@@ -7,11 +7,12 @@
  * See the LICENSE file in the repository root.
 */
 
+import path from 'path';
 import { App } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
-import { getViewPaths, getZoteroUrl, hasLink, linkForm } from './utils.js';
+import { getVaultRoot, getViewPaths, getZoteroUrl, hasLink, linkForm } from './utils.js';
 
 type QueryArgs = Parameters<typeof resolveQuery>[1];
 
@@ -72,6 +73,14 @@ export function buildRenderData(
     paths,
     viewsRootFolder: settings.viewsRootFolder,
     viewHtmlFolder: paths.html,
+    viewPartial: (slug: string, kind: 'header' | 'footer') =>
+      path.join(
+        getVaultRoot(app),
+        settings.viewsRootFolder || 'Views',
+        slug,
+        '1-html',
+        `${slug}-${kind}.ejs`,
+      ),
     zoteroUrl: getZoteroUrl(site.fm),
     helpers,
   };

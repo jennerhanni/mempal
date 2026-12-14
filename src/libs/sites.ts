@@ -14,6 +14,7 @@ import path from 'path';
 import { App, Notice } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
 import { buildRenderData, getSiteFiles, makeHelpers } from './render.js';
+import { getViewPaths } from './utils.js';
 
 import { 
   emptyFolder, 
@@ -27,8 +28,6 @@ const INDEX_CLASS_TYPE = '🔑 System Project';
 
 /** Build the site by running all publishTo files through layout.ejs into the staging folder. */
 export async function buildSite(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
-  new Notice(`Build site for ${d.basename} (${d.fm.slug}) to staging (developing!)`);
-
   // 0. vars
   const stagingFolder = String(d.fm.stagingFolder ?? '').trim();
   if (!stagingFolder) {
@@ -42,7 +41,6 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     new Notice(`Build aborted: ${layout.error}`);
     return;
   }
-  const layoutPath = layout.layoutPath;
 
   // 1. collect files
   const files = getSiteFiles(d);
@@ -59,10 +57,24 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   }
   await emptyFolder(resolvedStaging);
 
-  // 3. create the helpers
+  // 3. copy the view's assets into staging, so asset/... URLs resolve
+  const { asset } = getViewPaths(app, settings, d);
+  const destAsset = path.join(resolvedStaging, 'asset');
+  if (fs.existsSync(asset)) {
+    try {
+      await fs.promises.cp(asset, destAsset, { recursive: true });
+    } catch (err) {
+      console.error('MemPal: failed to copy assets', err);
+      new Notice('Build warning: assets failed to copy (see console).');
+    }
+  } else {
+    console.warn(`MemPal: no asset folder at ${asset}`);
+  }
+
+  // 4. create the helpers
   const helpers = makeHelpers(app, settings, d);
 
-  // 4. render each file through layout.ejs
+  // 5. render each file through layout.ejs
   let written = 0;
   let indexWritten = false;
   const failed: string[] = [];
@@ -86,17 +98,10 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
       continue;
     }
 
-    const viewHtmlFolder = path.join(
-        vaultRoot,
-        settings.viewsRootFolder || 'Views',
-        String(d.fm.slug),
-        '1-html',
-    );
-
     try {
       const html = await ejs.renderFile(
-        layout.layoutPath, 
-        buildRenderData(app, settings, d, f, files, helpers)
+        layout.layoutPath,
+        buildRenderData(app, settings, d, f, files, helpers),
       );
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');

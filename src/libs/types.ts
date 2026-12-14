@@ -35,6 +35,9 @@ export interface MemPalSettings {
   views: string[];
 }
 
+/** History  */
+export interface HistoryEntry { site: TFile; page: TFile }
+
 /** Comparison operators supported by a {@link Condition}, matching Bases property filters. */
 export type Operator =
   | 'is' | 'isNot'

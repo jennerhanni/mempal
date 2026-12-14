@@ -224,12 +224,12 @@ export function hasLink(value: unknown, target: string): boolean {
 }
 
 /**************************/
-/* Zotero url *************/
+/* Zotero collection url **/
 /**************************/
 
 /** Build the Zotero collection URL from a file's zoteroKey, or '' if it has none. */
 export function getZoteroUrl(fm: Record<string, any>): string {
-  const key = String(fm.zoteroKey ?? '').trim();
+  const key = String(fm.zoteroLink ?? '').trim();
   return key ? `zotero://select/library/collections/${key}` : '';
 }
 

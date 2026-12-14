@@ -54,7 +54,7 @@ export function buildViewHeader(leaf: MemPalHtmlLeaf, parent: HTMLElement): void
   addButtons(left, 'clickable-icon', [
     { title: 'Back', icon: 'arrow-left', onClick: () => leaf.goBack() },
     { title: 'Forward', icon: 'arrow-right', onClick: () => leaf.goForward() },
-    { title: 'Home', icon: 'home', onClick: () => leaf.goHome() },
+    { title: 'Home', icon: 'home', onClick: () => void leaf.goHome() },
     { title: 'Refresh', icon: 'rotate-ccw', onClick: () => leaf.refresh() },
   ]);
 

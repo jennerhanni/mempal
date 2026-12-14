@@ -10,8 +10,9 @@
 import ejs from 'ejs';
 
 import { ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
-import { DFile } from '../libs/types.js';
+import { DFile, HistoryEntry } from '../libs/types.js';
 import { findFileByBasename, hasLink, resolveLayoutPath } from '../libs/utils.js';
+import { History } from '../libs/history.js';
 import { buildRenderData, getSiteFiles } from '../libs/render.js';
 import { buildViewHeader } from './view-header.js';
 
@@ -36,10 +37,17 @@ export class MemPalHtmlLeaf extends ItemView {
   }
 
   async onOpen() {
-    const f = this.getDefaultViewFile();
-    // open the default view if one is set, otherwise just render the active note
-    if (f) { await this.goViewFile(f); return; }
-    await this.renderFile(null, null, false);
+    this.registerEvent(this.app.vault.on('delete', (f) => {
+      this.history.prune((e) => e.site === f || e.page === f);
+      this.updateHeader();
+    }));
+    this.registerEvent(this.app.vault.on('rename', (f) => {
+      if (f === this.page?.tFile || f === this.site?.tFile) void this.refresh();
+    }));
+
+    if (!(await this.goHome())) {
+      this.contentEl.createEl('p', { text: 'Set a Default View in the MemPal settings.' });
+    }
   }
 
   getIcon() {
@@ -65,39 +73,67 @@ export class MemPalHtmlLeaf extends ItemView {
 
   site: DFile | null = null;
   page: DFile | null = null;
-  private history: { site: string | null; page: string }[] = [];
-  private historyIndex = -1;
 
-  canGoBack() { return this.historyIndex > 0; }
-  canGoForward() { return this.historyIndex < this.history.length - 1; }
+  private history = new History<HistoryEntry>(
+    100,
+    (a, b) => a.site === b.site && a.page === b.page,
+  );
+  private headerEl!: HTMLElement;
 
-  private async show(i: number) {
-    const e = this.history[i];
+  canGoBack() { return this.history.canBack; }
+  canGoForward() { return this.history.canForward; }
+
+  private async go(e: HistoryEntry | undefined) {
     if (!e) return;
-    this.historyIndex = i;
-    this.site = e.site ? this.toDFile(this.app.vault.getAbstractFileByPath(e.site)) : null;
-    await this.renderFile(this.app.vault.getAbstractFileByPath(e.page) as TFile, null, false);
+    this.site = this.toDFile(e.site);
+    await this.renderFile(e.page, null, false);
   }
-  goBack() { return this.show(this.historyIndex - 1); }
-  goForward() { return this.show(this.historyIndex + 1); }
-  refresh() { return this.renderFile(this.page?.tFile ?? null, null, false); }
+  goBack() { return this.go(this.history.back()); }
+  goForward() { return this.go(this.history.forward()); }
+
+  refresh() {
+    if (!this.page?.tFile) return;
+    this.site = this.toDFile(this.site?.tFile);   // pick up renames and frontmatter edits
+    return this.renderFile(this.page.tFile, null, false);
+  }
+
+  /** Rebuilds the header in place. Safe to call from anywhere. */
+  updateHeader() {
+    if (!this.headerEl) return;
+    this.headerEl.empty();
+    buildViewHeader(this, this.headerEl);
+  }
 
   /** Resolve the Default View setting (a basename) to a file. */
   private getDefaultViewFile(): TFile | null {
     return findFileByBasename(this.app, this.plugin.settings.sitesDefaultView ?? '');
   }
 
-  /** Switch to the given view file. */
+  /** The site's landing page from its entryFile property, or null. */
+  private getEntryFile(site: TFile): TFile | null {
+    const raw = this.app.metadataCache.getFileCache(site)?.frontmatter?.entryFile;
+    return raw ? findFileByBasename(this.app, String(raw)) : null;
+  }
+
+  /** Switch to a site, landing on its entryFile. */
   async goViewFile(f: TFile): Promise<void> {
     this.site = this.toDFile(f);
+    const entry = this.getEntryFile(f);
+    if (!entry) new Notice(`${f.basename}: entryFile is missing or not found.`);
+    await this.renderFile(entry ?? f, null, true);
+  }
+
+  /** Switch to a page within the current site. With no site, go home. */
+  async goPage(f: TFile): Promise<void> {
+    if (!this.site) { await this.goHome(); return; }
     await this.renderFile(f, null, true);
   }
 
-  /** Switch to the Default View from settings. */
-  async goHome(): Promise<void> {
+  async goHome(): Promise<boolean> {
     const f = this.getDefaultViewFile();
-    if (!f) { new Notice('Set a Default View in the MemPal settings.'); return; }
+    if (!f) { new Notice('Set a Default View in the MemPal settings.'); return false; }
     await this.goViewFile(f);
+    return true;
   }
 
   /** Switch to the view whose frontmatter slug matches. Returns false if none is found. */
@@ -128,15 +164,10 @@ export class MemPalHtmlLeaf extends ItemView {
    * @param dFile - Pre-loaded DFile, or null to derive from the cache.
    * @param push - If true, pushes a history entry (default true).
    */
-    async renderFile(tFile: TFile | null, dFile: DFile | null, push = true) {
-    const { vault, metadataCache, workspace } = this.app;
+  async renderFile(tFile: TFile, dFile: DFile | null, push = true) {
+    if (!this.site) { await this.goHome(); return; }
+    const { vault, metadataCache } = this.app;
     this.contentEl.empty();
-
-    tFile ??= workspace.getActiveFile();
-    if (!tFile) {
-      this.contentEl.createEl('p', { text: 'No file to render.' });
-      return;
-    }
 
     dFile ??= {
       tFile,
@@ -147,8 +178,8 @@ export class MemPalHtmlLeaf extends ItemView {
     };
     this.page = dFile;
 
-    // header first, then a separate body element so the render can't wipe it
-    buildViewHeader(this, this.contentEl);
+    this.headerEl = this.contentEl.createDiv({ cls: 'mempal-header-host' });
+    this.updateHeader();
     const body = this.contentEl.createDiv({ cls: 'view-content' });
 
     const settings = this.plugin.settings;
@@ -159,17 +190,21 @@ export class MemPalHtmlLeaf extends ItemView {
     }
 
     try {
-      // until the leaf tracks a site, the page renders as its own site
-      const site = this.site ?? dFile;
-      const files = this.site ? getSiteFiles(site) : [dFile];
-      const html = await ejs.renderFile(
+      const files = getSiteFiles(this.site);
+      body.innerHTML = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(this.app, settings, site, dFile, files),
+        buildRenderData(this.app, settings, this.site, dFile, files),
       );
-      body.innerHTML = html;
     } catch (err) {
       console.error('MemPal: leaf render failed', err);
       body.createEl('pre', { text: String(err) });
+      return;
+    }
+
+    const siteFile = this.site.tFile;
+    if (push && siteFile) {
+      this.history.push({ site: siteFile, page: tFile });
+      this.updateHeader();   // back/forward buttons now reflect the new entry
     }
   }
 

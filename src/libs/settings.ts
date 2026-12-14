@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   globalTemplateFolder: 'Views/global',
   projectsRootFolder: '/home/jenner/projects',
   viewsRootFolder: 'Views',
+  sitesDefaultView: '🕸️ Jennerville',
   properties: [],
   templates: [],
   views: []
@@ -103,7 +104,8 @@ const SITE_ACTIONS: SiteAction[] = [
     step: 2,
     icon: 'square-arrow-out-up-right', 
     tooltip: 'Open Markdown file in Obsidian', 
-    run: openMdFile 
+    run: openMdFile ,
+    closeSettings: true
   },
   { 
     step: 3,
@@ -512,6 +514,15 @@ export class MemPalSettingsTab extends PluginSettingTab {
             },
           },
           {
+            name: 'Default View',
+            desc: 'Set the view file to load when the HTML leaf is opened.',
+            control: {
+              type: 'file',
+              key: 'sitesDefaultView',
+              placeholder: 'Views'
+            },
+          },
+          {
             name: 'Projects Folder',
             desc: 'Set the absolute system path of the Projects folder; this is usually best stored outside the vault. If stored in the vault, use the absolute path through the vault.',
             control: {
@@ -547,7 +558,11 @@ export class MemPalSettingsTab extends PluginSettingTab {
                 setting.addExtraButton((btn) =>
                   btn.setIcon(action.icon)
                     .setTooltip(action.tooltip)
-                    .onClick(() => { void action.run(this.app, d, this.plugin.settings); })
+                    .onClick(async () => {
+                      await action.run(this.app, d, this.plugin.settings);
+                      // close the settings window for actions that open a note
+                      if (action.closeSettings) (this.app as any).setting.close();
+                    })
                 );
               }
             },

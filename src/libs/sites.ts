@@ -13,30 +13,17 @@ import path from 'path';
 
 import { App, Notice } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
-import { resolveQuery } from './queries.js';
-import { getDFilesFromQuery } from './search.js';
-import { emptyFolder, isUnsafeFolder, getVaultRoot, resolveLayoutPath, getViewHtmlFolder } from './utils.js';
+import { buildRenderData, getSiteFiles, makeHelpers } from './render.js';
+
+import { 
+  emptyFolder, 
+  hasLink, 
+  isUnsafeFolder, 
+  getVaultRoot, 
+  resolveLayoutPath 
+} from './utils.js';
 
 const INDEX_CLASS_TYPE = '🔑 System Project';
-
-/** Normalize a string for comparison: NFC, no variation selectors, lowercase. */
-function norm(s: string): string {
-  return s.normalize('NFC').replace(/[\uFE00-\uFE0F]/g, '').trim().toLowerCase();
-}
-
-/** Reduce "[[Target#Heading|Alias]]" or plain text to a normalized target. */
-function linkTarget(v: unknown): string {
-  const s = String(v ?? '').trim();
-  const m = s.match(/^\[\[([^\]|#]+)/);
-  return norm(m ? (m[1] ?? '') : s);
-}
-
-/** True if any value of the property links to the given target. */
-function hasLink(value: unknown, target: string): boolean {
-  const wanted = norm(target);
-  const values = Array.isArray(value) ? value : [value];
-  return values.some((v) => linkTarget(v) === wanted);
-}
 
 /** Build the site by running all publishTo files through layout.ejs into the staging folder. */
 export async function buildSite(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
@@ -58,10 +45,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   const layoutPath = layout.layoutPath;
 
   // 1. collect files
-  const q = resolveQuery('property-match', {
-    property: 'publishTo', op: 'contains', value: d.basename,
-  });
-  const files = getDFilesFromQuery(q!);
+  const files = getSiteFiles(d);
   if (files.length === 0) {
     new Notice(`No files publish to ${d.basename}; staging left untouched.`);
     return;
@@ -75,7 +59,10 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   }
   await emptyFolder(resolvedStaging);
 
-  // 3. render each file through layout.ejs
+  // 3. create the helpers
+  const helpers = makeHelpers(app, settings, d);
+
+  // 4. render each file through layout.ejs
   let written = 0;
   let indexWritten = false;
   const failed: string[] = [];
@@ -107,14 +94,10 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     );
 
     try {
-      const html = await ejs.renderFile(layoutPath, {
-        site: d,
-        page: f,
-        fm: f.fm,
-        body: f.body,
-        files,
-        viewHtmlFolder: getViewHtmlFolder(app, settings, d)
-      });
+      const html = await ejs.renderFile(
+        layout.layoutPath, 
+        buildRenderData(app, settings, d, f, files, helpers)
+      );
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');
       written++;

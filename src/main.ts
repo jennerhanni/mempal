@@ -120,7 +120,7 @@ export default class MemPal extends Plugin {
   /** Activate the HTML Leaf **/
   /****************************/
 
-  async activateHtmlLeaf() {
+  async activateHtmlLeaf(): Promise<MemPalHtmlLeaf> {
     const { workspace } = this.app;
     let leaf = workspace.getLeavesOfType(LEAF_TYPE_HTML)[0];
     if (!leaf) {
@@ -128,6 +128,7 @@ export default class MemPal extends Plugin {
       await leaf.setViewState({ type: LEAF_TYPE_HTML, active: true });
     }
     workspace.revealLeaf(leaf);
+    return leaf.view as MemPalHtmlLeaf;
   }
 
   /********************************************************************/

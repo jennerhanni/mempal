@@ -29,6 +29,7 @@ export interface MemPalSettings {
   globalTemplateFolder: string;
   projectsRootFolder: string;
   viewsRootFolder: string;
+  sitesDefaultView: string;
   properties: string[];
   templates: string[];
   views: string[];
@@ -96,5 +97,6 @@ export interface SiteAction {
   step: number;
   icon: string;
   tooltip: string;
+  closeSettings?: boolean;
   run: (app: App, d: DFile, settings: MemPalSettings) => void | Promise<void>;
 }

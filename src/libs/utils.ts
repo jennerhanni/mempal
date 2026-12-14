@@ -103,6 +103,34 @@ export function getVaultRoot(app: App): string {
   return (app.vault.adapter as FileSystemAdapter).getBasePath();
 }
 
+/** Finds a markdown file by basename, ignoring variation selectors and case. */
+export function findFileByBasename(app: App, name: string): TFile | null {
+  const wanted = linkForm(name);
+  if (!wanted) return null;
+  return app.vault.getMarkdownFiles().find((f) => normalize(f.basename) === wanted) ?? null;
+}
+
+/** Absolute paths for a site's view folder and its subfolders. */
+export function getViewPaths(app: App, settings: MemPalSettings, site: DFile) {
+  const root = path.join(
+    getVaultRoot(app),
+    settings.viewsRootFolder || 'Views',
+    String(site.fm.slug ?? ''),
+  );
+  const html = path.join(root, '1-html');
+  const asset = path.join(html, 'asset');
+  return {
+    root,
+    html,
+    pdf: path.join(root, '2-pdf'),
+    epub: path.join(root, '3-epub'),
+    asset,
+    img: path.join(asset, 'img'),
+    css: path.join(asset, 'css'),
+    js: path.join(asset, 'js'),
+  };
+}
+
 /** Resolves and verifies the global layout.ejs path; returns an error message on failure. */
 export function resolveLayoutPath(
   app: App,
@@ -122,15 +150,6 @@ export function resolveLayoutPath(
   return { layoutPath, error: null };
 }
 
-/** Absolute path of a site's 1-html views folder. */
-export function getViewHtmlFolder(app: App, settings: MemPalSettings, site: DFile): string {
-  return path.join(
-    getVaultRoot(app),
-    settings.viewsRootFolder || 'Views',
-    String(site.fm.slug ?? ''),
-    '1-html',
-  );
-}
 
 /**
  * Opens the site's file in a new tab, using the original openLinkText
@@ -148,14 +167,21 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
   } else {
     await app.workspace.openLinkText(file.path, file.path, true);
   }
-  (app as any).setting.close();
 }
 
 /* Creates /<viewsRootFolder>/<slug>/ with its 1-html, 2-pdf and 3-epub subfolders.
  * Folders that already exist are left untouched.
  */
 export async function initViewFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
-  const VIEW_SUBFOLDERS = ['1-html', '2-pdf', '3-epub'] as const;
+  const VIEW_SUBFOLDERS = [
+    '1-html',
+    '1-html/asset',
+    '1-html/asset/img',
+    '1-html/asset/css',
+    '1-html/asset/js',
+    '2-pdf',
+    '3-epub',
+  ] as const;
 
   const slug = d.fm.slug;
   if (typeof slug !== 'string' || !slug.trim() || /[\\/]|^\.\.?$/.test(slug)) {
@@ -164,19 +190,19 @@ export async function initViewFolder(app: App, d: DFile, settings: MemPalSetting
   }
 
   const base = normalizePath(`${settings.viewsRootFolder || 'Views'}/${slug.trim()}`);
-  const paths = VIEW_SUBFOLDERS.map(s => `${base}/${s}`);
+  const folders = VIEW_SUBFOLDERS.map(s => `${base}/${s}`);
   const created: string[] = [];
   const failed: string[] = [];
 
-  for (const path of paths) {
+  for (const folder of folders) {
     try {
-      if (!(await app.vault.adapter.exists(path))) {
-        await app.vault.adapter.mkdir(path);
-        created.push(path);
+      if (!(await app.vault.adapter.exists(folder))) {
+        await app.vault.adapter.mkdir(folder);
+        created.push(folder);
       }
     } catch (err) {
-      console.error(`MemPal: failed to create ${path}`, err);
-      failed.push(path);
+      console.error(`MemPal: failed to create ${folder}`, err);
+      failed.push(folder);
     }
   }
 
@@ -187,6 +213,24 @@ export async function initViewFolder(app: App, d: DFile, settings: MemPalSetting
         ? `Created ${created.length} folder(s) for ${slug}.`
         : `View folder for ${slug} already exists.`
   );
+}
+
+/** True if any value of the property links to the given target. */
+export function hasLink(value: unknown, target: string): boolean {
+  const wanted = linkForm(target);
+  const values: string[] = [];
+  flatten(value, values);
+  return values.some((v) => linkForm(v) === wanted);
+}
+
+/**************************/
+/* Zotero url *************/
+/**************************/
+
+/** Build the Zotero collection URL from a file's zoteroKey, or '' if it has none. */
+export function getZoteroUrl(fm: Record<string, any>): string {
+  const key = String(fm.zoteroKey ?? '').trim();
+  return key ? `zotero://select/library/collections/${key}` : '';
 }
 
 /**************************/

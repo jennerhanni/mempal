@@ -15,6 +15,8 @@ import {
 
 import { openSettings } from './settings.js';
 import { ExampleModal } from '../modals/example.js'
+import { ViewPickerModal } from '../modals/view-picker.js';
+import { getDFilesFromQuery } from './search.js';
 
 /**
  * Registers all MemPal commands with the Obsidian command palette.
@@ -53,6 +55,18 @@ export function registerCommands(plugin: any) {
     callback: () => plugin.activateHtmlLeaf(),
   });
 
+  plugin.addCommand({
+    id: 'open-view',
+    name: 'Open View',
+    callback: () => {
+      const views = getDFilesFromQuery('all-views');
+      new ViewPickerModal(plugin.app, views, async (d) => {
+        const view = await plugin.activateHtmlLeaf();
+        await view.goView(String(d.fm.slug));
+      }).open();
+    },
+  });
+  
   // Add an editor command to perform an operation on the current editor instance
   plugin.addCommand({
     id: 'replace-selected',

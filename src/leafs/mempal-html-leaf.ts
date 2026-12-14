@@ -44,7 +44,7 @@ export class MemPalHtmlLeaf extends ItemView {
     this.registerEvent(this.app.vault.on('rename', (f) => {
       if (f === this.page?.tFile || f === this.site?.tFile) void this.refresh();
     }));
-
+    this.setupLinkClicks(this.contentEl);
     if (!(await this.goHome())) {
       this.contentEl.createEl('p', { text: 'Set a Default View in the MemPal settings.' });
     }
@@ -63,13 +63,7 @@ export class MemPalHtmlLeaf extends ItemView {
     return "MemPal HTML Leaf";
   }
 
-  async onClose() {
-    const workspace = this.app.workspace as any;
-    if (workspace._mempalOriginalOpenLinkText) {
-      workspace.openLinkText = workspace._mempalOriginalOpenLinkText;
-      delete workspace._mempalOriginalOpenLinkText;
-    }
-  }
+  async onClose() { }
 
   site: DFile | null = null;
   page: DFile | null = null;
@@ -129,6 +123,12 @@ export class MemPalHtmlLeaf extends ItemView {
     await this.renderFile(f, null, true);
   }
 
+  /** Switch to the view by slug, then render a specific page inside it. */
+  async goPageInView(slug: string, f: TFile): Promise<void> {
+    if (!(await this.goView(slug))) return;
+    await this.renderFile(f, null, true);
+  }
+
   async goHome(): Promise<boolean> {
     const f = this.getDefaultViewFile();
     if (!f) { new Notice('Set a Default View in the MemPal settings.'); return false; }
@@ -169,6 +169,36 @@ export class MemPalHtmlLeaf extends ItemView {
       // only touch asset URLs; leave page links and external URLs alone
       if (!url.startsWith('asset/')) return;
       el.setAttribute(attr, this.app.vault.adapter.getResourcePath(normalizePath(`${base}/${url}`)));
+    });
+  }
+
+  /** Re-creates each script element so the browser executes it. */
+  private activateScripts(root: HTMLElement) {
+    root.querySelectorAll('script').forEach((old) => {
+      const s = document.createElement('script');
+      for (const attr of Array.from(old.attributes)) s.setAttribute(attr.name, attr.value);
+      s.textContent = old.textContent;
+      old.replaceWith(s);
+    });
+  }
+
+  /** Routes clicks on internal links to the leaf instead of a new Obsidian pane. */
+  private setupLinkClicks(root: HTMLElement) {
+    this.registerDomEvent(root, 'click', (ev) => {
+      const a = (ev.target as HTMLElement | null)?.closest('a');
+      if (!a) return;
+
+      // data-path wins; fall back to a relative href, and let external URLs through
+      const raw = a.getAttribute('data-path') ?? a.getAttribute('href') ?? '';
+      if (!raw || raw === '#' || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return;
+
+      ev.preventDefault();
+      const file = this.app.metadataCache.getFirstLinkpathDest(raw, this.page?.path ?? '');
+      if (!(file instanceof TFile)) { new Notice(`Not found: ${raw}`); return; }
+
+      const newView = a.getAttribute('data-newview');
+      if (newView) void this.goPageInView(newView, file);
+      else void this.goPage(file);
     });
   }
   
@@ -212,6 +242,7 @@ export class MemPalHtmlLeaf extends ItemView {
         buildRenderData(this.app, settings, this.site, dFile, files),
       );
       this.resolveAssetUrls(body);
+      this.activateScripts(body);
     } catch (err) {
       console.error('MemPal: leaf render failed', err);
       body.createEl('pre', { text: String(err) });

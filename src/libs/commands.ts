@@ -10,8 +10,7 @@
 import { 
 	Editor,
 	MarkdownView,
-	type MarkdownFileInfo ,
-  Notice
+	type MarkdownFileInfo
 } from 'obsidian';
 
 import { openSettings } from './settings.js';
@@ -45,6 +44,13 @@ export function registerCommands(plugin: any) {
     callback: () => {
       openSettings(plugin);
     },
+  });
+
+  // Open the MemPal HTML Leaf
+  plugin.addCommand({
+    id: 'open-html-leaf',
+    name: 'Open MemPal HTML leaf',
+    callback: () => plugin.activateHtmlLeaf(),
   });
 
   // Add an editor command to perform an operation on the current editor instance

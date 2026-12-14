@@ -20,6 +20,8 @@ import {
 	MemPalSettingsTab,
 } from './libs/settings.js';
 
+import { MemPalHtmlLeaf, LEAF_TYPE_HTML } from './leafs/mempal-html-leaf.js';
+
 import { registerCommands } from './libs/commands.js';
 import { initSearch } from './libs/search.js';  
 import { MemPalSettings } from './libs/types.js';
@@ -55,6 +57,9 @@ export default class MemPal extends Plugin {
 
     // Register commands.
     registerCommands(this);
+
+    // Register the leafs
+    this.registerView(LEAF_TYPE_HTML, (leaf) => new MemPalHtmlLeaf(leaf, this));
 
 		// This adds the plugin's settings interface.
 		this.addSettingTab(new MemPalSettingsTab(this.app, this));
@@ -109,6 +114,20 @@ export default class MemPal extends Plugin {
     const formatted = `${d.getDate()} 
                        ${d.toLocaleString('en-US', { month: 'short' })} ${d.getFullYear()}`;
     statusBarItemEl.setText(formatted);
+  }
+
+  /****************************/
+  /** Activate the HTML Leaf **/
+  /****************************/
+
+  async activateHtmlLeaf() {
+    const { workspace } = this.app;
+    let leaf = workspace.getLeavesOfType(LEAF_TYPE_HTML)[0];
+    if (!leaf) {
+      leaf = workspace.getLeaf('tab');
+      await leaf.setViewState({ type: LEAF_TYPE_HTML, active: true });
+    }
+    workspace.revealLeaf(leaf);
   }
 
   /********************************************************************/

@@ -7,13 +7,13 @@
  * See the LICENSE file in the repository root.
 */
 
-import * as fs from 'fs';
-import * as os from 'os';
+import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { spawn, execFile } from 'child_process';
 import { promisify } from 'util';
 
-import { App, normalizePath, Notice, TFile } from "obsidian";
+import { App, FileSystemAdapter, normalizePath, Notice, TFile } from "obsidian";
 import { DFile, MemPalSettings } from "./types.js";
 
 /**************************/
@@ -96,6 +96,40 @@ export function openUrlInBrowser(url: string): void {
 /**************************/
 /* Files / Folder *********/
 /**************************/
+
+/** Absolute path of the vault's root folder. */
+export function getVaultRoot(app: App): string {
+  return (app.vault.adapter as FileSystemAdapter).getBasePath();
+}
+
+/** Resolves and verifies the global layout.ejs path; returns an error message on failure. */
+export function resolveLayoutPath(
+  app: App,
+  settings: MemPalSettings,
+): { layoutPath: string; error: null } | { layoutPath: null; error: string } {
+  const globalFolder = String(settings.globalTemplateFolder ?? '').trim();
+  if (!globalFolder) return { layoutPath: null, error: 'globalTemplateFolder is not set.' };
+
+  const base = path.isAbsolute(globalFolder)
+    ? globalFolder
+    : path.join(getVaultRoot(app), globalFolder);
+  const layoutPath = path.join(base, 'layout.ejs');
+
+  if (!fs.existsSync(layoutPath)) {
+    return { layoutPath: null, error: `layout not found at ${layoutPath}` };
+  }
+  return { layoutPath, error: null };
+}
+
+/** Absolute path of a site's 1-html views folder. */
+export function getViewHtmlFolder(app: App, settings: MemPalSettings, site: DFile): string {
+  return path.join(
+    getVaultRoot(app),
+    settings.viewsRootFolder || 'Views',
+    String(site.fm.slug ?? ''),
+    '1-html',
+  );
+}
 
 /**
  * Opens the site's file in a new tab, using the original openLinkText

@@ -2,18 +2,20 @@
  * MemPal Plugin for Obsidian
  * Copyright (c) 2026 Jenner Hanni
  * SPDX-License-Identifier: GPL-3.0-only
- */
+ *
+ * Licensed under the GNU General Public License v3.0.
+ * See the LICENSE file in the repository root.
+*/
 
 import ejs from 'ejs';
 import fs from 'fs';
-import os from 'os';
 import path from 'path';
 
-import { App, FileSystemAdapter, Notice } from 'obsidian';
+import { App, Notice } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
-import { emptyFolder, isUnsafeFolder } from './utils.js';
+import { emptyFolder, isUnsafeFolder, getVaultRoot, resolveLayoutPath, getViewHtmlFolder } from './utils.js';
 
 const INDEX_CLASS_TYPE = '🔑 System Project';
 
@@ -42,21 +44,18 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
   // 0. vars
   const stagingFolder = String(d.fm.stagingFolder ?? '').trim();
-  const globalFolder = String(settings.globalTemplateFolder ?? '').trim();
-  if (!stagingFolder || !globalFolder) {
-    new Notice('Build aborted: stagingFolder or globalTemplateFolder is not set.');
+  if (!stagingFolder) {
+    new Notice('Build aborted: stagingFolder is not set.');
     return;
   }
 
-  const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
-  const layoutPath = path.join(
-    path.isAbsolute(globalFolder) ? globalFolder : path.join(vaultRoot, globalFolder),
-    'layout.ejs',
-  );
-  if (!fs.existsSync(layoutPath)) {
-    new Notice(`Build aborted: layout not found at ${layoutPath}`);
+  const vaultRoot = getVaultRoot(app);
+  const layout = resolveLayoutPath(app, settings);
+  if (layout.error !== null) {
+    new Notice(`Build aborted: ${layout.error}`);
     return;
   }
+  const layoutPath = layout.layoutPath;
 
   // 1. collect files
   const q = resolveQuery('property-match', {
@@ -114,7 +113,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
         fm: f.fm,
         body: f.body,
         files,
-        viewHtmlFolder
+        viewHtmlFolder: getViewHtmlFolder(app, settings, d)
       });
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');

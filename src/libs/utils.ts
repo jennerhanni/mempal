@@ -27,6 +27,7 @@ export function isUnsafeFolder(folder: string, vaultRoot: string): boolean {
   return (
     resolved === path.parse(resolved).root ||
     resolved === vault ||
+    resolved.startsWith(vault + path.sep) ||
     vault.startsWith(resolved + path.sep) ||
     resolved === os.homedir() ||
     resolved.split(path.sep).filter(Boolean).length < 3

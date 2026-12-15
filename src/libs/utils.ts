@@ -150,7 +150,6 @@ export function resolveLayoutPath(
   return { layoutPath, error: null };
 }
 
-
 /**
  * Opens the site's file in a new tab, using the original openLinkText
  * if a patched version has been installed on the workspace.
@@ -169,50 +168,35 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
   }
 }
 
-/* Creates /<viewsRootFolder>/<slug>/ with its 1-html, 2-pdf and 3-epub subfolders.
- * Folders that already exist are left untouched.
+/* Creates <viewsRootFolder>/<slug>/ by copying the global scaffold folder into it.
+ * Files that already exist are left untouched.
  */
 export async function initViewFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
-  const VIEW_SUBFOLDERS = [
-    '1-html',
-    '1-html/asset',
-    '1-html/asset/img',
-    '1-html/asset/css',
-    '1-html/asset/js',
-    '2-pdf',
-    '3-epub',
-  ] as const;
-
   const slug = d.fm.slug;
   if (typeof slug !== 'string' || !slug.trim() || /[\\/]|^\.\.?$/.test(slug)) {
     new Notice(`Cannot init ${d.basename}: missing or invalid "slug" in frontmatter.`);
     return;
   }
 
-  const base = normalizePath(`${settings.viewsRootFolder || 'Views'}/${slug.trim()}`);
-  const folders = VIEW_SUBFOLDERS.map(s => `${base}/${s}`);
-  const created: string[] = [];
-  const failed: string[] = [];
+  const vaultRoot = getVaultRoot(app);
+  const globalFolder = String(settings.globalTemplateFolder ?? '').trim();
+  const source = path.join(vaultRoot, globalFolder, 'starterView');
+  const dest = path.join(vaultRoot, settings.viewsRootFolder || 'Views', slug.trim());
 
-  for (const folder of folders) {
-    try {
-      if (!(await app.vault.adapter.exists(folder))) {
-        await app.vault.adapter.mkdir(folder);
-        created.push(folder);
-      }
-    } catch (err) {
-      console.error(`MemPal: failed to create ${folder}`, err);
-      failed.push(folder);
-    }
+  if (!fs.existsSync(source)) {
+    new Notice(`Cannot init ${slug}: starterView folder not found at ${source}`);
+    return;
   }
 
-  new Notice(
-    failed.length
-      ? `Failed to create: ${failed.join(', ')} (see console)`
-      : created.length
-        ? `Created ${created.length} folder(s) for ${slug}.`
-        : `View folder for ${slug} already exists.`
-  );
+  const existed = fs.existsSync(dest);
+  try {
+    // force: false keeps files that are already there
+    await fs.promises.cp(source, dest, { recursive: true, force: false, errorOnExist: false });
+    new Notice(existed ? `Filled in missing files for ${slug}.` : `Created view folder for ${slug}.`);
+  } catch (err) {
+    console.error(`MemPal: failed to init ${dest}`, err);
+    new Notice(`Failed to init ${slug} (see console).`);
+  }
 }
 
 /** True if any value of the property links to the given target. */

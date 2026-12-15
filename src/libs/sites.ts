@@ -89,11 +89,11 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
       if (wantsIndex) {
         console.warn(`MemPal: more than one ${INDEX_CLASS_TYPE} publishes to ${d.basename}; ${f.path} will not be index.html`);
       }
-      destFilename = String(f.fm.slug || f.fm.uniqueId || '').trim();
+      destFilename = String(f.fm.slug || f.fm.uniqueId || f.fm.citekey || '').trim();
     }
 
     if (!destFilename || /[\\/]|^\.\.?$/.test(destFilename)) {
-      console.warn(`MemPal: skipping ${f.path}, no usable slug/uniqueId`);
+      console.warn(`MemPal: skipping ${f.path}, no usable slug, uniqueId, or citekey`);
       failed.push(f.path);
       continue;
     }

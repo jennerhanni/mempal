@@ -29,6 +29,7 @@ import { emptyFolder,
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, SiteAction } from './types.js';
 import { buildSite } from './sites.js';
+import { confirmAction } from '../modals/confirm.js';
 
 import MemPal from '../main.js';
 
@@ -560,7 +561,19 @@ export class MemPalSettingsTab extends PluginSettingTab {
                   btn.setIcon(action.icon)
                     .setTooltip(action.tooltip)
                     .onClick(async () => {
+                      // ask first for destructive actions
+                      if (action.danger) {
+                        const ok = await confirmAction(
+                          this.app,
+                          action.tooltip,
+                          `Run this action for ${slug}? The public folder's contents will be replaced.`,
+                          'Deploy',
+                        );
+                        if (!ok) return;
+                      }
+                      /// run the action
                       await action.run(this.app, d, this.plugin.settings, this.plugin);
+
                       // close the settings window for actions that open a note
                       if (action.closeSettings) (this.app as any).setting.close();
                     });

@@ -102,6 +102,7 @@ export interface SiteAction {
   icon: string;
   tooltip: string;
   closeSettings?: boolean;
+  danger?: boolean;
   run: (app: App, 
         d: DFile, 
         settings: MemPalSettings, 

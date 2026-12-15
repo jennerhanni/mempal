@@ -146,7 +146,8 @@ const SITE_ACTIONS: SiteAction[] = [
     step: 8,
     icon: 'rocket', 
     tooltip: 'Copy Files from Staging to Public', 
-    run: deploySite
+    run: deploySite,
+    danger: true
   },
   { 
     step: 9,
@@ -555,15 +556,17 @@ export class MemPalSettingsTab extends PluginSettingTab {
             render: (setting: Setting) => {
               setting.setName(slug).setDesc(title);
               for (const action of SITE_ACTIONS) {
-                setting.addExtraButton((btn) =>
+                setting.addExtraButton((btn) => {
                   btn.setIcon(action.icon)
                     .setTooltip(action.tooltip)
                     .onClick(async () => {
                       await action.run(this.app, d, this.plugin.settings, this.plugin);
                       // close the settings window for actions that open a note
                       if (action.closeSettings) (this.app as any).setting.close();
-                    })
-                );
+                    });
+                  // red icon for destructive actions
+                  if (action.danger) btn.extraSettingsEl.addClass('mempal-danger');
+                });
               }
             },
           };

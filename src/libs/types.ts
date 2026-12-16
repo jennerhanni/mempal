@@ -7,7 +7,7 @@
  * See the LICENSE file in the repository root.
 */
 
-import { App, TFile } from "obsidian";
+import { App, Component, TFile } from "obsidian";
 import type MemPal from '../main.js'
 
 /****************************************************/
@@ -107,4 +107,16 @@ export interface SiteAction {
         d: DFile, 
         settings: MemPalSettings, 
         plugin: MemPal) => void | Promise<void>;
+}
+
+/** What md() needs to turn one page's markdown into HTML for the leaf or the build. */
+export interface MdContext {
+  app: App;
+  component: Component;
+  mode: 'leaf' | 'build';
+  page: DFile;
+  /** Vault path -> destination filename, for published files only. */
+  destMap: Map<string, string>;
+  /** Returns the URL an image file is served from in this mode. */
+  imageUrl: (f: TFile) => string | Promise<string>;
 }

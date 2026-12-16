@@ -8,11 +8,31 @@
 */
 
 import path from 'path';
-import { App } from 'obsidian';
+import fs from 'fs';
+
+import { 
+  App, 
+  getFrontMatterInfo, 
+  getLinkpath, 
+  MarkdownRenderer, 
+  TFile 
+} from 'obsidian';
+
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
-import { getVaultRoot, getViewPaths, getZoteroUrl, hasLink, linkForm } from './utils.js';
+
+import { 
+  getVaultRoot, 
+  getViewPaths, 
+  getZoteroUrl, 
+  hasLink, 
+  IMAGE_EXTENSIONS, 
+  linkForm, 
+  slugifyHeading 
+} from './utils.js';
+
+import { MdContext } from './types.js';
 
 type QueryArgs = Parameters<typeof resolveQuery>[1];
 
@@ -42,6 +62,13 @@ export function makeHelpers(app: App, settings: MemPalSettings, site: DFile) {
       return cache.get(key)!;
     },
 
+    /** Asset-relative paths of the files in one asset subfolder, e.g. assets('img'). */
+    assets(dir: string): string[] {
+      const folder = path.join(getViewPaths(app, settings, site).asset, dir);
+      if (!fs.existsSync(folder)) return [];
+      return fs.readdirSync(folder).filter((n) => !n.startsWith('.')).map((n) => `asset/${dir}/${n}`);
+    },
+    
     /** Pages whose `property` links to the given basename. */
     linkedTo(property: string, basename: string): DFile[] {
       return helpers.query('property-match', { property, op: 'contains', value: basename });
@@ -61,6 +88,8 @@ export function buildRenderData(
   site: DFile,
   page: DFile,
   files: DFile[],
+  md: ReturnType<typeof makeMarkdown>,
+  mode: 'leaf' | 'build',
   helpers = makeHelpers(app, settings, site),
 ) {
   const paths = getViewPaths(app, settings, site);
@@ -82,6 +111,78 @@ export function buildRenderData(
         `${slug}-${kind}.ejs`,
       ),
     zoteroUrl: getZoteroUrl(site.fm),
-    helpers,
+    mode,
+    helpers: {...helpers, md},
+  };
+}
+
+/** Placeholder for non-image embeds (![[note]]): returns the text it was given. */
+export function renderEmbed(text: string): string {
+  return text;
+}
+
+
+/**
+ * Creates the md() template helper for one page. md() renders markdown to an HTML string.
+ * It accepts a string or a DFile (body loaded on demand), so templates choose what to render.
+ * Create one per page so heading ids stay unique across calls.
+ */
+export function makeMarkdown(ctx: MdContext) {
+  const { app, component, mode, page, destMap, imageUrl } = ctx;
+  const usedIds = new Set<string>();
+
+  return async function md(src: string | DFile, sourcePath = page.path): Promise<string> {
+    const raw = typeof src === 'string'
+      ? src
+      : src.body || (src.tFile ? await app.vault.cachedRead(src.tFile) : '');
+    const text = raw.slice(getFrontMatterInfo(raw).contentStart);
+
+    const el = document.createElement('div');
+    await MarkdownRenderer.render(app, text, el, sourcePath, component);
+
+    // headings: unique ids so #fragment links work
+    el.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h) => {
+      const base = slugifyHeading(h.getAttribute('data-heading') ?? h.textContent ?? '') || 'section';
+      let id = base;
+      let n = 1;
+      while (usedIds.has(id)) id = `${base}-${n++}`;
+      usedIds.add(id);
+      h.id = id;
+    });
+
+    // links: unpublished targets become plain text; in the build, hrefs point at destination files
+    el.querySelectorAll<HTMLAnchorElement>('a.internal-link').forEach((a) => {
+      const [link, ...rest] = (a.getAttribute('data-href') ?? '').split('#');
+      const frag = rest.pop() ?? '';
+      const slug = frag && !frag.startsWith('^') ? `#${slugifyHeading(frag)}` : '';
+      const target = link ? app.metadataCache.getFirstLinkpathDest(link, sourcePath) : null;
+      const dest = target && destMap.get(target.path);
+
+      if (link && !dest) { a.replaceWith(...Array.from(a.childNodes)); return; }
+      if (mode === 'leaf') return;
+      a.setAttribute('href', link ? `${dest}.html${slug}` : slug);
+      a.removeAttribute('data-href');
+      a.removeAttribute('target');
+    });
+
+    // embeds: images become plain <img>; anything else goes through the placeholder
+    for (const span of Array.from(el.querySelectorAll('.internal-embed'))) {
+      const link = span.getAttribute('src') ?? '';
+      const file = app.metadataCache.getFirstLinkpathDest(getLinkpath(link), sourcePath);
+
+      if (file && IMAGE_EXTENSIONS.includes(file.extension.toLowerCase())) {
+        const img = document.createElement('img');
+        img.src = await imageUrl(file);
+        img.alt = span.getAttribute('alt') ?? file.basename;
+        for (const k of ['width', 'height']) {
+          const v = span.getAttribute(k);
+          if (v) img.setAttribute(k, v);
+        }
+        span.replaceWith(img);
+      } else {
+        span.replaceWith(renderEmbed(`![[${link}]]`));
+      }
+    }
+    return el.innerHTML;
   };
 }

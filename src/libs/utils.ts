@@ -297,4 +297,61 @@ export function intersect(sets: Set<TFile>[]): Set<TFile> {
   return out;
 }
 
+/**************************/
+/* Site output ************/
+/**************************/
 
+export const INDEX_CLASS_TYPE = '🔑 System Project';
+
+/** File extensions rendered as <img> when embedded with ![[...]]. */
+export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp'];
+
+/**
+ * Maps each publishable file's vault path to its destination filename (no extension).
+ * The first INDEX_CLASS_TYPE file becomes `index`; the rest use slug, uniqueId, or citekey.
+ * Files with no usable name are left out.
+ * @param site - The site's DFile, used in warnings.
+ * @param files - Files that publish to the site.
+ */
+export function getDestMap(site: DFile, files: DFile[]): Map<string, string> {
+  const out = new Map<string, string>();
+  let indexTaken = false;
+
+  for (const f of files) {
+    const wantsIndex = hasLink(f.fm.classType, INDEX_CLASS_TYPE);
+    let name: string;
+
+    if (wantsIndex && !indexTaken) {
+      name = 'index';
+      indexTaken = true;
+    } else {
+      if (wantsIndex) {
+        console.warn(`MemPal: more than one ${INDEX_CLASS_TYPE} publishes to ${site.basename}; ${f.path} will not be index.html`);
+      }
+      name = String(f.fm.slug || f.fm.uniqueId || f.fm.citekey || '').trim();
+    }
+
+    if (!name || /[\\/]|^\.\.?$/.test(name)) {
+      console.warn(`MemPal: skipping ${f.path}, no usable slug, uniqueId, or citekey`);
+      continue;
+    }
+    out.set(f.path, name);
+  }
+  return out;
+}
+
+/** Turns heading text into a URL fragment: lowercase, punctuation dropped, spaces to hyphens. */
+export function slugifyHeading(text: string): string {
+  return normalize(text).replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');
+}
+
+/**
+ * Replaces every bare `asset/...` file reference in an HTML string, whether it sits in an
+ * attribute, a <style> block, an inline style, or a srcset. References that are already
+ * full URLs, or that are built at runtime (`asset/img/${x}`), are left alone.
+ * @param html - Rendered HTML.
+ * @param toUrl - Maps an `asset/...` path to the URL to use instead.
+ */
+export function rewriteAssetUrls(html: string, toUrl: (assetPath: string) => string): string {
+  return html.replace(/(?<=["'(=\s`])asset\/[^"'()\s<>`$]+\.\w+/g, toUrl);
+}

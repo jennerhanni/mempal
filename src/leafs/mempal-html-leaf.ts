@@ -9,11 +9,20 @@
           
 import ejs from 'ejs';
 
-import { ItemView, normalizePath, Notice, TFile, WorkspaceLeaf } from 'obsidian';
+import { Component, ItemView, normalizePath, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import { DFile, HistoryEntry } from '../libs/types.js';
-import { findFileByBasename, getViewPaths, hasLink, resolveLayoutPath } from '../libs/utils.js';
+
+import { 
+  findFileByBasename, 
+  getDestMap, 
+  hasLink, 
+  resolveLayoutPath, 
+  rewriteAssetUrls, 
+  slugifyHeading 
+} from '../libs/utils.js';
+
 import { History } from '../libs/history.js';
-import { buildRenderData, getSiteFiles } from '../libs/render.js';
+import { buildRenderData, getSiteFiles, makeMarkdown } from '../libs/render.js';
 import { buildViewHeader } from './view-header.js';
 
 import MemPal from "../main.js";
@@ -30,6 +39,8 @@ export class MemPalHtmlLeaf extends ItemView {
 
   plugin: MemPal;
   serverDisplayName?: string;
+  private mdComponent: Component | null = null;
+  private destFiles = new Map<string, TFile>(); 
 
   constructor(leaf: WorkspaceLeaf, plugin: MemPal) {
     super(leaf);
@@ -147,6 +158,13 @@ export class MemPalHtmlLeaf extends ItemView {
     return true;
   }
 
+  /** Scrolls the rendered page to the heading whose id matches the fragment. */
+  private scrollToHeading(frag: string) {
+    if (!frag || frag.startsWith('^')) return;
+    this.contentEl.querySelector(`#${CSS.escape(slugifyHeading(frag))}`)?.scrollIntoView();
+  }
+
+  /** Builds a DFile from a TFile [TODO: possible duplicate?] */
   private toDFile(f: unknown): DFile | null {
     if (!(f instanceof TFile)) return null;
     return {
@@ -154,22 +172,6 @@ export class MemPalHtmlLeaf extends ItemView {
       fm: this.app.metadataCache.getFileCache(f)?.frontmatter ?? {},
       body: '',
     };
-  }
-
-  /** Rewrites vault-relative asset URLs so Obsidian can load them from the leaf. */
-  private resolveAssetUrls(root: HTMLElement) {
-    if (!this.site) return;
-    const { html } = getViewPaths(this.app, this.plugin.settings, this.site);
-    const base = normalizePath(
-      `${this.plugin.settings.viewsRootFolder || 'Views'}/${String(this.site.fm.slug)}/1-html`);
-
-    root.querySelectorAll<HTMLElement>('[src], [href]').forEach((el) => {
-      const attr = el.hasAttribute('src') ? 'src' : 'href';
-      const url = el.getAttribute(attr) ?? '';
-      // only touch asset URLs; leave page links and external URLs alone
-      if (!url.startsWith('asset/')) return;
-      el.setAttribute(attr, this.app.vault.adapter.getResourcePath(normalizePath(`${base}/${url}`)));
-    });
   }
 
   /** Re-creates each script element so the browser executes it. */
@@ -188,18 +190,29 @@ export class MemPalHtmlLeaf extends ItemView {
       const a = (ev.target as HTMLElement | null)?.closest('a');
       if (!a) return;
 
-      // data-path wins; fall back to a relative href, and let external URLs through
-      const raw = a.getAttribute('data-path') ?? a.getAttribute('href') ?? '';
+
+      // data-href is Obsidian's link text; data-path and relative hrefs come from templates
+      const raw = a.getAttribute('data-href') ?? a.getAttribute('data-path') ?? a.getAttribute('href') ?? '';
       if (!raw || raw === '#' || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return;
 
+
       ev.preventDefault();
-      const file = this.app.metadataCache.getFirstLinkpathDest(raw, this.page?.path ?? '');
+      ev.stopPropagation();
+      const [link, ...rest] = raw.split('#');
+      const frag = rest.pop() ?? '';
+      if (!link) { this.scrollToHeading(frag); return; }
+
+
+      // destination names (index.html, slug.html) map back to their vault files
+      const file = this.destFiles.get(link.replace(/\.html$/, ''))
+        ?? this.app.metadataCache.getFirstLinkpathDest(link, this.page?.path ?? '');
       if (!(file instanceof TFile)) { new Notice(`Not found: ${raw}`); return; }
 
+
       const newView = a.getAttribute('data-newview');
-      if (newView) void this.goPageInView(newView, file);
-      else void this.goPage(file);
-    });
+      void (newView ? this.goPageInView(newView, file) : this.goPage(file))
+        .then(() => this.scrollToHeading(frag));
+    }, true);
   }
   
   /**
@@ -237,12 +250,32 @@ export class MemPalHtmlLeaf extends ItemView {
 
     try {
       const files = getSiteFiles(this.site);
-      body.innerHTML = await ejs.renderFile(
+      const destMap = getDestMap(this.site, files);
+      if (!this.site.body && this.site.tFile) this.site.body = await vault.cachedRead(this.site.tFile);
+
+      this.destFiles.clear();
+      for (const [p, dest] of destMap) {
+        const f = vault.getAbstractFileByPath(p);
+        if (f instanceof TFile) this.destFiles.set(dest, f);
+      }
+
+      if (this.mdComponent) this.removeChild(this.mdComponent);
+      this.mdComponent = this.addChild(new Component());
+      const md = makeMarkdown({
+        app: this.app, component: this.mdComponent, mode: 'leaf', page: dFile, destMap,
+        imageUrl: (f) => vault.getResourcePath(f),
+      });
+
+      const html = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(this.app, settings, this.site, dFile, files),
+        buildRenderData(this.app, settings, this.site, dFile, files, md, 'leaf'),
+        { async: true },
       );
-      this.resolveAssetUrls(body);
+      const base = `${settings.viewsRootFolder || 'Views'}/${String(this.site.fm.slug)}/1-html`;
+      body.innerHTML = rewriteAssetUrls(html, (p) =>
+        this.app.vault.adapter.getResourcePath(normalizePath(`${base}/${p}`)));
       this.activateScripts(body);
+
     } catch (err) {
       console.error('MemPal: leaf render failed', err);
       body.createEl('pre', { text: String(err) });

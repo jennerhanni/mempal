@@ -11,20 +11,18 @@ import ejs from 'ejs';
 import fs from 'fs';
 import path from 'path';
 
-import { App, Notice } from 'obsidian';
+import { App, Component, getFrontMatterInfo, Notice, TFile } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
-import { buildRenderData, getSiteFiles, makeHelpers } from './render.js';
-import { getViewPaths } from './utils.js';
+import { buildRenderData, getSiteFiles, makeHelpers, makeMarkdown } from './render.js';
 
 import { 
   emptyFolder, 
-  hasLink, 
+  getDestMap, 
+  getViewPaths,
   isUnsafeFolder, 
   getVaultRoot, 
   resolveLayoutPath 
 } from './utils.js';
-
-const INDEX_CLASS_TYPE = '🔑 System Project';
 
 /** Build the site by running all publishTo files through layout.ejs into the staging folder. */
 export async function buildSite(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
@@ -44,6 +42,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
   // 1. collect files
   const files = getSiteFiles(d);
+
   if (files.length === 0) {
     new Notice(`No files publish to ${d.basename}; staging left untouched.`);
     return;
@@ -71,47 +70,64 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     console.warn(`MemPal: no asset folder at ${asset}`);
   }
 
-  // 4. create the helpers
+  // 4. create the helpers, and map every file to its destination name
   const helpers = makeHelpers(app, settings, d);
+  const destMap = getDestMap(d, files);
+  if (d.tFile) d.body = await app.vault.cachedRead(d.tFile);
+  const comp = new Component();
+  comp.load();
 
-  // 5. render each file through layout.ejs
+  // 5. copy a body image into staging/asset/img
+  // unless the view's assets already have it).
+  async function copyImage(f: TFile): Promise<string> {
+    const rel = `asset/img/${f.name}`;
+    const dest = path.join(resolvedStaging, rel);
+    if (!fs.existsSync(dest)) {
+      await fs.promises.mkdir(path.dirname(dest), { recursive: true });
+      await fs.promises.copyFile(path.join(vaultRoot, f.path), dest);
+    }
+    return rel;
+  }
+
+  // 6. render each file through layout.ejs
   let written = 0;
-  let indexWritten = false;
   const failed: string[] = [];
 
+
   for (const f of files) {
-    const wantsIndex = hasLink(f.fm.classType, INDEX_CLASS_TYPE);
-    let destFilename: string;
+    if (!f.tFile) continue;
 
-    if (wantsIndex && !indexWritten) {
-      destFilename = 'index';
-    } else {
-      if (wantsIndex) {
-        console.warn(`MemPal: more than one ${INDEX_CLASS_TYPE} publishes to ${d.basename}; ${f.path} will not be index.html`);
-      }
-      destFilename = String(f.fm.slug || f.fm.uniqueId || f.fm.citekey || '').trim();
-    }
 
-    if (!destFilename || /[\\/]|^\.\.?$/.test(destFilename)) {
-      console.warn(`MemPal: skipping ${f.path}, no usable slug, uniqueId, or citekey`);
+    const raw = await app.vault.cachedRead(f.tFile);
+    const info = getFrontMatterInfo(raw);
+    f.body = raw.slice(info.contentStart);
+
+
+    const destFilename = destMap.get(f.path);
+    if (!destFilename) {
       failed.push(f.path);
       continue;
     }
 
+
     try {
+      const md = makeMarkdown({
+        app, component: comp, mode: 'build', page: f, destMap, imageUrl: copyImage,
+      });
       const html = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(app, settings, d, f, files, helpers),
+        buildRenderData(app, settings, d, f, files, md, 'build', helpers),
+        { async: true },
       );
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');
       written++;
-      if (destFilename === 'index') indexWritten = true;
     } catch (err) {
       console.error(`MemPal: failed to render ${f.path}`, err);
       failed.push(f.path);
     }
   }
+  comp.unload();
 
   new Notice(
     `Built ${written} page(s) to ${resolvedStaging}` +

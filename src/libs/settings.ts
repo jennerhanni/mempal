@@ -571,7 +571,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
                         );
                         if (!ok) return;
                       }
-                      /// run the action
+                      // run the action
                       await action.run(this.app, d, this.plugin.settings, this.plugin);
 
                       // close the settings window for actions that open a note

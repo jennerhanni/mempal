@@ -18,6 +18,7 @@ import { buildRenderData, getSiteFiles, makeHelpers, makeMarkdown } from './rend
 import { 
   emptyFolder, 
   getDestMap, 
+  getGlobalFolder,
   getViewPaths,
   isUnsafeFolder, 
   getVaultRoot, 
@@ -68,6 +69,14 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     }
   } else {
     console.warn(`MemPal: no asset folder at ${asset}`);
+  }
+
+  // 3b. global css (normalize.css, global.css) is linked as asset/css so copy it in too
+  const destCss = path.join(destAsset, 'css');
+  await fs.promises.mkdir(destCss, { recursive: true });
+  for (const n of fs.readdirSync(getGlobalFolder(app, settings)).filter((f) => f.endsWith('.css'))) {
+    const dest = path.join(destCss, n);
+    if (!fs.existsSync(dest)) await fs.promises.copyFile(path.join(getGlobalFolder(app, settings), n), dest);
   }
 
   // 4. create the helpers, and map every file to its destination name

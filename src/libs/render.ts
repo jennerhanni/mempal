@@ -23,12 +23,16 @@ import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
 
 import { 
+  absolutizeCssUrls,
+  getGlobalFolder,
   getVaultRoot, 
   getViewPaths, 
   getZoteroUrl, 
   hasLink, 
   IMAGE_EXTENSIONS, 
+  LEAF_SCOPE_CLASS,
   linkForm, 
+  scopeCss,
   slugifyHeading 
 } from './utils.js';
 
@@ -112,7 +116,7 @@ export function buildRenderData(
       ),
     zoteroUrl: getZoteroUrl(site.fm),
     mode,
-    helpers: {...helpers, md},
+    helpers: {...helpers, md, css: makeCss(app, settings, site, mode)}
   };
 }
 
@@ -120,7 +124,6 @@ export function buildRenderData(
 export function renderEmbed(text: string): string {
   return text;
 }
-
 
 /**
  * Creates the md() template helper for one page. md() renders markdown to an HTML string.
@@ -172,7 +175,7 @@ export function makeMarkdown(ctx: MdContext) {
 
       if (file && IMAGE_EXTENSIONS.includes(file.extension.toLowerCase())) {
         const img = document.createElement('img');
-        img.src = await imageUrl(file);
+        img.setAttribute('data-mempal-src', await imageUrl(file));
         img.alt = span.getAttribute('alt') ?? file.basename;
         for (const k of ['width', 'height']) {
           const v = span.getAttribute(k);
@@ -183,6 +186,29 @@ export function makeMarkdown(ctx: MdContext) {
         span.replaceWith(renderEmbed(`![[${link}]]`));
       }
     }
-    return el.innerHTML;
+    return el.innerHTML.replace(/ data-mempal-src=/g, ' src=');
+  };
+}
+
+/**
+ * Creates the css() template helper. In the build it returns <link> tags, as before.
+ * In the leaf it returns one <style> block: the files' text in the given order, with relative
+ * urls fixed and every selector scoped to LEAF_SCOPE_CLASS.
+ */
+export function makeCss(app: App, settings: MemPalSettings, site: DFile, mode: 'leaf' | 'build') {
+  return function css(...names: string[]): string {
+    const files = names.filter(Boolean);
+    if (mode === 'build') {
+      return files.map((n) => `<link href="asset/css/${n}" rel="stylesheet" type="text/css">`).join('\n');
+    }
+
+    const dirs = [getViewPaths(app, settings, site).css, getGlobalFolder(app, settings)];
+    const text = files.map((n) => {
+      const file = dirs.map((dir) => path.join(dir, n)).find((p) => fs.existsSync(p));
+      if (file) return absolutizeCssUrls(fs.readFileSync(file, 'utf8'));
+      console.warn(`MemPal: css file not found: ${n}`);
+      return '';
+    }).join('\n');
+    return `<style>${scopeCss(text, LEAF_SCOPE_CLASS)}</style>`;
   };
 }

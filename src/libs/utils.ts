@@ -103,6 +103,13 @@ export function getVaultRoot(app: App): string {
   return (app.vault.adapter as FileSystemAdapter).getBasePath();
 }
 
+/** Absolute path of the global template folder, or '' if the setting is empty. */
+export function getGlobalFolder(app: App, settings: MemPalSettings): string {
+  const folder = String(settings.globalTemplateFolder ?? '').trim();
+  if (!folder) return '';
+  return path.isAbsolute(folder) ? folder : path.join(getVaultRoot(app), folder);
+}
+
 /** Finds a markdown file by basename, ignoring variation selectors and case. */
 export function findFileByBasename(app: App, name: string): TFile | null {
   const wanted = linkForm(name);
@@ -136,14 +143,10 @@ export function resolveLayoutPath(
   app: App,
   settings: MemPalSettings,
 ): { layoutPath: string; error: null } | { layoutPath: null; error: string } {
-  const globalFolder = String(settings.globalTemplateFolder ?? '').trim();
-  if (!globalFolder) return { layoutPath: null, error: 'globalTemplateFolder is not set.' };
-
-  const base = path.isAbsolute(globalFolder)
-    ? globalFolder
-    : path.join(getVaultRoot(app), globalFolder);
+  const base = getGlobalFolder(app, settings);
+  if (!base) return { layoutPath: null, error: 'globalTemplateFolder is not set.' };
   const layoutPath = path.join(base, 'layout.ejs');
-
+  
   if (!fs.existsSync(layoutPath)) {
     return { layoutPath: null, error: `layout not found at ${layoutPath}` };
   }
@@ -179,8 +182,7 @@ export async function initViewFolder(app: App, d: DFile, settings: MemPalSetting
   }
 
   const vaultRoot = getVaultRoot(app);
-  const globalFolder = String(settings.globalTemplateFolder ?? '').trim();
-  const source = path.join(vaultRoot, globalFolder, 'starterView');
+  const source = path.join(getGlobalFolder(app, settings), 'starterView');
   const dest = path.join(vaultRoot, settings.viewsRootFolder || 'Views', slug.trim());
 
   if (!fs.existsSync(source)) {
@@ -305,6 +307,53 @@ export const INDEX_CLASS_TYPE = '🔑 System Project';
 
 /** File extensions rendered as <img> when embedded with ![[...]]. */
 export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'avif', 'bmp'];
+
+/** Class on the leaf's content container; leaf-only CSS is scoped to it. */
+export const LEAF_SCOPE_CLASS = 'mempal-leaf-body';
+
+/**
+ * Fixes relative url(...) references in CSS read from asset/css so they resolve from a page:
+ * `../fonts/x.woff2` becomes `asset/fonts/x.woff2`. Absolute, data:, and fragment URLs are kept.
+ * @param css - Stylesheet text.
+ */
+export function absolutizeCssUrls(css: string): string {
+  return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (m, q: string, u: string) =>
+    /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u) ? m : `url(${q}${path.posix.join('asset/css', u)}${q})`);
+}
+
+/**
+ * Prefixes every selector in a stylesheet with a scope class so it cannot leak outside it.
+ * `html`, `body`, and `:root` selectors map onto the scope element itself. Rules inside
+ * @media and similar blocks are scoped too; @font-face and @keyframes pass through untouched.
+ * @param css - Stylesheet text.
+ * @param scope - Class name (no dot) of the element the styles are limited to.
+ */
+export function scopeCss(css: string, scope: string): string {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  const prefix = `.${scope}`;
+
+  const scopeSelector = (sel: string) => {
+    const s = sel.trim();
+    const root = /^(html|body|:root)(?![\w-])/.exec(s);
+    return root ? prefix + s.slice(root[0].length) : `${prefix} ${s}`;
+  };
+
+  const walk = (rules: CSSRuleList): string => Array.from(rules).map((rule) => {
+    const text = rule.cssText;
+    const open = text.indexOf('{');
+    if (rule instanceof CSSStyleRule) {
+      const selectors = rule.selectorText.split(/,(?![^(]*\))/).map(scopeSelector).join(', ');
+      return `${selectors} ${text.slice(open)}`;
+    }
+    if (rule instanceof CSSConditionRule) {
+      return `${text.slice(0, open)}{ ${walk(rule.cssRules)} }`;
+    }
+    return text;
+  }).join('\n');
+
+  return walk(sheet.cssRules);
+}
 
 /**
  * Maps each publishable file's vault path to its destination filename (no extension).

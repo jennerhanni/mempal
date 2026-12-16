@@ -105,8 +105,8 @@ export default class MemPal extends Plugin {
       openSettings(this);
     });
     ribbonIconEl.addClass('mempal-ribbon');
-  }
-
+  }  
+  
   // Add the date to the lower righthand status bar
   private setStatusBar() {
     const statusBarItemEl = this.addStatusBarItem();

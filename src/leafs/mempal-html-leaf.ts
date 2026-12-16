@@ -16,6 +16,7 @@ import {
   findFileByBasename, 
   getDestMap, 
   hasLink, 
+  LEAF_SCOPE_CLASS,
   resolveLayoutPath, 
   rewriteAssetUrls, 
   slugifyHeading 
@@ -174,12 +175,13 @@ export class MemPalHtmlLeaf extends ItemView {
     };
   }
 
-  /** Re-creates each script element so the browser executes it. */
+  /** Re-creates each script element so the browser executes it. Inline scripts run in a block so their const/let can't collide across renders. */
   private activateScripts(root: HTMLElement) {
     root.querySelectorAll('script').forEach((old) => {
       const s = document.createElement('script');
       for (const attr of Array.from(old.attributes)) s.setAttribute(attr.name, attr.value);
-      s.textContent = old.textContent;
+      const inline = !old.src && (!old.type || old.type === 'text/javascript');
+      s.textContent = inline ? `{\n${old.textContent}\n}` : old.textContent;
       old.replaceWith(s);
     });
   }
@@ -239,8 +241,8 @@ export class MemPalHtmlLeaf extends ItemView {
 
     this.headerEl = this.contentEl.createDiv({ cls: 'mempal-header-host' });
     this.updateHeader();
-    const body = this.contentEl.createDiv({ cls: 'view-content' });
-
+    const body = this.contentEl.createDiv({ cls: ['view-content', LEAF_SCOPE_CLASS] });
+  
     const settings = this.plugin.settings;
     const layout = resolveLayoutPath(this.app, settings);
     if (layout.error !== null) {

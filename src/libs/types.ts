@@ -30,6 +30,7 @@ export interface MemPalSettings {
   globalTemplateFolder: string;
   projectsRootFolder: string;
   viewsRootFolder: string;
+  zoteroFolder: string;
   sitesDefaultView: string;
   properties: string[];
   templates: string[];

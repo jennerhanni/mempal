@@ -243,10 +243,12 @@ export function isoDate(value: unknown): string {
 /**************************/
 
 /** Build the Zotero collection URL from a file's zoteroKey, or '' if it has none. */
-export function getZoteroUrl(fm: Record<string, any>): string {
+export function getZoteroCollectionUrl(fm: Record<string, any>): string {
   const key = String(fm.zoteroLink ?? '').trim();
   return key ? `zotero://select/library/collections/${key}` : '';
 }
+
+
 
 /**************************/
 /* Normalize **************/

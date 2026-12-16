@@ -27,7 +27,7 @@ import {
   getGlobalFolder,
   getVaultRoot, 
   getViewPaths, 
-  getZoteroUrl, 
+  getZoteroCollectionUrl, 
   hasLink, 
   isoDate, 
   IMAGE_EXTENSIONS, 
@@ -82,7 +82,7 @@ export function makeHelpers(app: App, settings: MemPalSettings, site: DFile) {
     hasLink,
     isoDate,
     linkForm,
-    getZoteroUrl
+    getZoteroCollectionUrl
   };
   return helpers;
 }
@@ -118,7 +118,7 @@ export function buildRenderData(
         '1-html',
         `${slug}-${kind}.ejs`,
       ),
-    zoteroUrl: getZoteroUrl(site.fm),
+    zoteroUrl: getZoteroCollectionUrl(site.fm),
     mode,
     helpers: {
       ...helpers, 

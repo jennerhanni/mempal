@@ -12,7 +12,7 @@ import path from 'path';
 import { setIcon } from 'obsidian';
 import type { MemPalHtmlLeaf } from './mempal-html-leaf.js';
 import { getViewPaths,
-         getZoteroUrl,
+         getZoteroCollectionUrl,
          hasLink,
          openMdFile,
          openPathInNativeApp } from '../libs/utils.js';
@@ -79,7 +79,7 @@ export function buildViewHeader(leaf: MemPalHtmlLeaf, parent: HTMLElement): void
     && hasLink(page.fm.class, '🎓 View')
     && hasLink(page.fm.classType, '🔑 Site');
 
-  const zoteroUrl = site ? getZoteroUrl(site.fm) : '';
+  const zoteroUrl = site ? getZoteroCollectionUrl(site.fm) : '';
   const iconFile = app.vault.getAbstractFileByPath(
     `${settings.globalTemplateFolder}/asset/icons/zotero_16x16x32.png`);
 

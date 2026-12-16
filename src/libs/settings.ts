@@ -52,6 +52,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   globalTemplateFolder: 'Views/global',
   projectsRootFolder: '/home/jenner/projects',
   viewsRootFolder: 'Views',
+  zoteroFolder: 'Zotero',
   sitesDefaultView: '🕸️ Jennerville',
   properties: [],
   templates: [],
@@ -535,11 +536,20 @@ export class MemPalSettingsTab extends PluginSettingTab {
           },
           {
             name: 'Global Template Folder',
-            desc: 'Set the relative vault path of the global template folder. This probably should go in the Views folder.',
+            desc: 'Set the relative vault path of the global template folder. This should probably be Views.',
             control: {
               type: 'folder',
               key: 'globalTemplateFolder',
               placeholder: 'Views/global'
+            },
+          },
+          {
+            name: 'Zotero Folder',
+            desc: 'Set the relative vault path of the Zotero folder which contains the media storage folder. This should probably be Zotero.',
+            control: {
+              type: 'folder',
+              key: 'zoteroFolder',
+              placeholder: 'Zotero'
             },
           },
         ]

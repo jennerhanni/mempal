@@ -267,7 +267,7 @@ export class MemPalHtmlLeaf extends ItemView {
       this.mdComponent = this.addChild(new Component());
       const md = makeMarkdown({
         app: this.app, component: this.mdComponent, mode: 'leaf', page: dFile, destMap,
-        imageUrl: (f) => vault.getResourcePath(f),
+        imageUrl: (f) => vault.getResourcePath(f), stripEmojis: settings.stripEmojis
       });
 
       const html = await ejs.renderFile(

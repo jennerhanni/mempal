@@ -27,7 +27,7 @@ export interface MemPalSettings {
   orphanNoteProperty: string;
   orphanNoteKeyword: string;
   reorderCustomTemplates: string;
-  stripEmojis: string;
+  stripEmojis: boolean;
   globalTemplateFolder: string;
   projectsRootFolder: string;
   viewsRootFolder: string;
@@ -121,4 +121,6 @@ export interface MdContext {
   destMap: Map<string, string>;
   /** Returns the URL an image file is served from in this mode. */
   imageUrl: (f: TFile) => string | Promise<string>;
+  /** Strip emoji from the text of links and headings. */
+  stripEmojis?: boolean;
 }

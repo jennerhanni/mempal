@@ -306,6 +306,45 @@ export async function linkFile(src: string, dest: string): Promise<void> {
   }
 }
 
+/******************/
+/* Emojis *********/
+/******************/
+
+const EMOJI_RUN = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0F\u20E3]+\s*/gu;
+
+/** Removes each emoji run and the whitespace after it, e.g. "Foo 🎓 Bar" -> "Foo Bar". */
+const removeEmoji = (s: string): string => s.replace(EMOJI_RUN, '');
+
+/** removeEmoji, then collapses leftover runs of spaces and trims. */
+export function stripEmoji(s: string): string {
+  return removeEmoji(s).replace(/\s{2,}/g, ' ').trim();
+}
+
+/** Strips emoji from every text node under el, leaving any markup inside it intact. */
+export function stripEmojiText(el: Element): void {
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    n.textContent = removeEmoji(n.textContent ?? '');
+  }
+}
+
+/**
+ * Display text of a value: for a wikilink, the alias if there is one, else the full basename
+ * (folder, .md, #heading, and ^block removed; case kept). Any other string is returned as is.
+ * @param s - A raw value such as `[[Folder/Note#Heading|Alias]]`.
+ */
+export function displayName(s: string): string {
+  const m = /\[\[([^\]]*)\]\]/.exec(s);
+  if (!m) return s.trim();
+  const inner = m[1] ?? '';
+  const bar = inner.indexOf('|');
+  const alias = bar >= 0 ? inner.slice(bar + 1).trim() : '';
+  if (alias) return alias;
+  let target = bar >= 0 ? inner.slice(0, bar) : inner;
+  target = target.replace(/[#^].*$/, '');
+  return target.slice(target.lastIndexOf('/') + 1).replace(/\.md$/i, '').trim();
+}
+
 /**************************/
 /* Normalize **************/
 /**************************/

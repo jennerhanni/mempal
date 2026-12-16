@@ -24,6 +24,7 @@ import { getDFilesFromQuery } from './search.js';
 
 import { 
   absolutizeCssUrls,
+  displayName,
   encodePath,
   getFontFamilies,
   getGlobalFolder,
@@ -36,7 +37,9 @@ import {
   LEAF_SCOPE_CLASS,
   linkForm, 
   scopeCss,
-  slugifyHeading ,
+  slugifyHeading,
+  stripEmoji,
+  stripEmojiText,
   wikilinkTarget,
   zoteroAssetUrl
 } from './utils.js';
@@ -169,6 +172,15 @@ export function buildRenderData(
       href: (f: DFile) => (destMap.has(f.path) ? `${destMap.get(f.path)}.html` : ''),
       fonts: makeFonts(app, settings, site, mode),
       media: makeMedia(app, page, mediaUrl),
+      label: (v: unknown): string | string[] => {
+        const one = (x: unknown): string => {
+          const text = typeof x === 'object' && x !== null && 'basename' in x
+            ? String((x as DFile).basename)
+            : displayName(String(x ?? ''));
+          return settings.stripEmojis ? stripEmoji(text) : text;
+        };
+        return Array.isArray(v) ? v.flat(Infinity).map(one) : one(v);
+      },
     }
   };
 }
@@ -184,7 +196,7 @@ export function renderEmbed(text: string): string {
  * Create one per page so heading ids stay unique across calls.
  */
 export function makeMarkdown(ctx: MdContext) {
-  const { app, component, mode, page, destMap, imageUrl } = ctx;
+  const { app, component, mode, page, destMap, imageUrl, stripEmojis } = ctx;
   const usedIds = new Set<string>();
 
   return async function md(src: string | DFile, sourcePath = page.path): Promise<string> {
@@ -204,10 +216,12 @@ export function makeMarkdown(ctx: MdContext) {
       while (usedIds.has(id)) id = `${base}-${n++}`;
       usedIds.add(id);
       h.id = id;
+      if (stripEmojis) stripEmojiText(h);
     });
 
     // links: unpublished targets become plain text; in the build, hrefs point at destination files
     el.querySelectorAll<HTMLAnchorElement>('a.internal-link').forEach((a) => {
+      if (stripEmojis) stripEmojiText(a);
       const [link, ...rest] = (a.getAttribute('data-href') ?? '').split('#');
       const frag = rest.pop() ?? '';
       const slug = frag && !frag.startsWith('^') ? `#${slugifyHeading(frag)}` : '';

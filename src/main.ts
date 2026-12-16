@@ -8,7 +8,7 @@
 */
 
 import {
-	Modal,
+	Menu,
 	Notice,
 	Plugin,
 } from 'obsidian';
@@ -105,7 +105,20 @@ export default class MemPal extends Plugin {
       openSettings(this);
     });
     ribbonIconEl.addClass('mempal-ribbon');
+
+    const buildEl = this.addRibbonIcon('hammer', 'MemPal: build site', () => {
+      new Notice('foo');
+    });
+    buildEl.addClass('mempal-ribbon');
+    
+    this.addRibbonIcon('star', 'MemPal', (evt) => {
+      const menu = new Menu();
+      menu.addItem((i) => i.setTitle('Settings').setIcon('settings').onClick(() => openSettings(this)));
+      menu.addItem((i) => i.setTitle('Build site').setIcon('hammer').onClick(() => { /* build */ }));
+      menu.showAtMouseEvent(evt);
+    });
   }  
+  
   
   // Add the date to the lower righthand status bar
   private setStatusBar() {

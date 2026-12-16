@@ -13,7 +13,7 @@ import path from 'path';
 
 import { App, Component, getFrontMatterInfo, Notice, TFile } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
-import { buildRenderData, getSiteFiles, makeBuildMediaUrl, makeHelpers, makeMarkdown } from './render.js';
+import { buildRenderData, getSiteFiles, makeBuildMediaUrl, makeHelpers, makeMarkdown, } from './render.js';
 
 import { 
   emptyFolder, 
@@ -146,7 +146,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
     try {
       const md = makeMarkdown({
-        app, component: comp, mode: 'build', page: f, destMap, imageUrl: mediaUrl,
+        app, component: comp, mode: 'build', page: f, destMap, imageUrl: mediaUrl, stripEmojis: settings.stripEmojis
       });
       const html = await ejs.renderFile(
         layout.layoutPath,

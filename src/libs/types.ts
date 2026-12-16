@@ -27,6 +27,7 @@ export interface MemPalSettings {
   orphanNoteProperty: string;
   orphanNoteKeyword: string;
   reorderCustomTemplates: string;
+  stripEmojis: string;
   globalTemplateFolder: string;
   projectsRootFolder: string;
   viewsRootFolder: string;

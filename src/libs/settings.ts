@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   orphanNoteProperty: 'describedBy',
   orphanNoteKeyword: '🔑 Orphaned Note',
   reorderCustomTemplates: '',
+  stripEmojis: false,
   globalTemplateFolder: 'Views/global',
   projectsRootFolder: '/home/jenner/projects',
   viewsRootFolder: 'Views',
@@ -505,8 +506,16 @@ export class MemPalSettingsTab extends PluginSettingTab {
       },
       { 
         type: 'group', 
-        heading: 'Set Site Base Folders', 
+        heading: 'Set Site Options', 
         items: [
+          {
+            name: "Strip Emojis",
+            desc: 'Remove emojis from rendered output to make things look more professional.',
+            control: {
+              type: 'toggle',
+              key: 'stripEmojis'
+            },
+          },
           {
             name: 'Views Folder',
             desc: 'Override the default Views vault folder.',

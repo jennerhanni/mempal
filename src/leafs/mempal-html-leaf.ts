@@ -262,6 +262,7 @@ export class MemPalHtmlLeaf extends ItemView {
         if (f instanceof TFile) this.destFiles.set(dest, f);
       }
 
+      const mediaUrl = (f: TFile) => vault.getResourcePath(f);
       if (this.mdComponent) this.removeChild(this.mdComponent);
       this.mdComponent = this.addChild(new Component());
       const md = makeMarkdown({
@@ -271,7 +272,7 @@ export class MemPalHtmlLeaf extends ItemView {
 
       const html = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(this.app, settings, this.site, dFile, files, destMap, md, 'leaf'),
+        buildRenderData(this.app, settings, this.site, dFile, files, destMap, md, 'leaf', mediaUrl),
         { async: true },
       );
       const site = this.site;

@@ -14,7 +14,8 @@ import {
   App, 
   getFrontMatterInfo, 
   getLinkpath, 
-  MarkdownRenderer
+  MarkdownRenderer,
+  TFile
 } from 'obsidian';
 
 import type { DFile, MemPalSettings } from './types.js';
@@ -23,6 +24,7 @@ import { getDFilesFromQuery } from './search.js';
 
 import { 
   absolutizeCssUrls,
+  encodePath,
   getFontFamilies,
   getGlobalFolder,
   getVaultRoot, 
@@ -34,7 +36,9 @@ import {
   LEAF_SCOPE_CLASS,
   linkForm, 
   scopeCss,
-  slugifyHeading 
+  slugifyHeading ,
+  wikilinkTarget,
+  zoteroAssetUrl
 } from './utils.js';
 
 import { MdContext } from './types.js';
@@ -47,6 +51,43 @@ export function getSiteFiles(site: DFile): DFile[] {
     property: 'publishTo', op: 'contains', value: site.basename,
   });
   return q ? getDFilesFromQuery(q) : [];
+}
+
+/**
+ * Creates the build's mediaUrl(file): returns the file's site URL and records it in the registry
+ * (url -> vault path) so the build can link it into staging after rendering.
+ * Zotero files keep their mirrored path; other files go to asset/img/<name>.
+ */
+export function makeBuildMediaUrl(settings: MemPalSettings, registry: Map<string, string>) {
+  return (f: TFile): string => {
+    const url = zoteroAssetUrl(settings, f.path) ?? `asset/img/${encodePath(f.name)}`;
+    const prev = registry.get(url);
+    if (prev && prev !== f.path) console.warn(`MemPal: ${url} claimed by both ${prev} and ${f.path}`);
+    registry.set(url, f.path);
+    return url;
+  };
+}
+
+
+/**
+ * Creates the media() template helper for one page. It turns a property value holding wikilinks,
+ * such as hasMedia or thumbnail, into URLs: a string gives a string, an array gives an array.
+ * Links that do not resolve to a file give '' (and are dropped from arrays).
+ */
+export function makeMedia(app: App, page: DFile, mediaUrl: (f: TFile) => string) {
+  const one = (v: unknown): string => {
+    const link = wikilinkTarget(v);
+    if (!link) return '';
+    const file = app.metadataCache.getFirstLinkpathDest(link, page.path);
+    if (!file) {
+      console.warn(`MemPal: media link not found: ${link} (in ${page.path})`);
+      return '';
+    }
+    return mediaUrl(file);
+  };
+
+  return (value: unknown): string | string[] =>
+    Array.isArray(value) ? value.flat(Infinity).map(one).filter(Boolean) : one(value);
 }
 
 /**
@@ -97,6 +138,7 @@ export function buildRenderData(
   destMap: Map<string, string>,
   md: ReturnType<typeof makeMarkdown>,
   mode: 'leaf' | 'build',
+  mediaUrl: (f: TFile) => string,
   helpers = makeHelpers(app, settings, site),
 ) {
   const paths = getViewPaths(app, settings, site);
@@ -126,6 +168,7 @@ export function buildRenderData(
       css: makeCss(app, settings, site, mode),
       href: (f: DFile) => (destMap.has(f.path) ? `${destMap.get(f.path)}.html` : ''),
       fonts: makeFonts(app, settings, site, mode),
+      media: makeMedia(app, page, mediaUrl),
     }
   };
 }

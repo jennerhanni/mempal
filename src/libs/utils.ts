@@ -162,6 +162,9 @@ export const GLOBAL_ASSET_DIRS = ['css'];
  * @param assetPath - A path like `asset/fonts/x.ttf`.
  */
 export function resolveAssetVaultPath(app: App, settings: MemPalSettings, site: DFile, assetPath: string): string {
+  const zotero = zoteroAssetVaultPath(settings, assetPath);
+  if (zotero) return zotero;
+
   const vaultRoot = getVaultRoot(app);
   const viewRel = normalizePath(
     `${settings.viewsRootFolder || 'Views'}/${String(site.fm.slug)}/1-html/${assetPath}`);
@@ -248,7 +251,60 @@ export function getZoteroCollectionUrl(fm: Record<string, any>): string {
   return key ? `zotero://select/library/collections/${key}` : '';
 }
 
+export const ZOTERO_URL = 'asset/zotero';
 
+/** decodeURIComponent that returns the input unchanged if it is malformed. */
+export function safeDecode(s: string): string {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+
+/** Percent-encodes each segment of a path, keeping the slashes. */
+export function encodePath(p: string): string {
+  return p.split('/').map(encodeURIComponent).join('/');
+}
+
+/** The vault folder holding Zotero storage, from settings (default `Zotero`). */
+function zoteroRoot(settings: MemPalSettings): string {
+  return normalizePath(settings.zoteroFolder || 'Zotero');
+}
+
+/** Maps a vault path inside the Zotero folder to its site URL, or null for other files. */
+export function zoteroAssetUrl(settings: MemPalSettings, vaultPath: string): string | null {
+  const prefix = `${zoteroRoot(settings)}/`;
+  return vaultPath.startsWith(prefix)
+    ? `${ZOTERO_URL}/${encodePath(vaultPath.slice(prefix.length))}`
+    : null;
+}
+
+/** Inverse of zoteroAssetUrl: asset/zotero/KEY/name.jpg -> <zoteroFolder>/KEY/name.jpg, or null. */
+export function zoteroAssetVaultPath(settings: MemPalSettings, url: string): string | null {
+  const prefix = `${ZOTERO_URL}/`;
+  return url.startsWith(prefix)
+    ? `${zoteroRoot(settings)}/${safeDecode(url.slice(prefix.length))}`
+    : null;
+}
+
+/** The link target of a wikilink property value: `[[a.jpg|alt#x]]` -> `a.jpg`, or '' if not a wikilink. */
+export function wikilinkTarget(v: unknown): string {
+  return /^\s*!?\[\[([^\]|#]+)/.exec(String(v ?? ''))?.[1]?.trim() ?? '';
+}
+
+/**
+ * Makes dest a second name for src without duplicating the bytes.
+ * Tries a hard link first. If the filesystems differ (EXDEV) or the kernel refuses (EPERM),
+ * falls back to a symlink and logs it.
+ */
+export async function linkFile(src: string, dest: string): Promise<void> {
+  await fs.promises.mkdir(path.dirname(dest), { recursive: true });
+  try {
+    await fs.promises.link(src, dest);
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException).code;
+    if (code !== 'EXDEV' && code !== 'EPERM') throw err;
+    console.warn(`MemPal: hard link failed (${code}); symlinking ${src}`);
+    await fs.promises.symlink(src, dest);
+  }
+}
 
 /**************************/
 /* Normalize **************/

@@ -13,18 +13,21 @@ import path from 'path';
 
 import { App, Component, getFrontMatterInfo, Notice, TFile } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
-import { buildRenderData, getSiteFiles, makeHelpers, makeMarkdown } from './render.js';
+import { buildRenderData, getSiteFiles, makeBuildMediaUrl, makeHelpers, makeMarkdown } from './render.js';
 
 import { 
   emptyFolder, 
   getDestMap, 
   getFontFamilies,
   getGlobalFolder,
+  getVaultRoot, 
   getViewPaths,
   GLOBAL_ASSET_DIRS,
   isUnsafeFolder, 
-  getVaultRoot, 
-  resolveLayoutPath 
+  linkFile,
+  resolveLayoutPath,
+  safeDecode, 
+  zoteroAssetVaultPath
 } from './utils.js';
 
 /** Build the site by running all publishTo files through layout.ejs into the staging folder. */
@@ -104,22 +107,23 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   }
 
   // 5. small tools used while rendering
-  // copies a body image into staging/asset/img unless the view's assets already have it. 
-  async function copyImage(f: TFile): Promise<string> {
-    const rel = `asset/img/${f.name}`;
-    const dest = path.join(resolvedStaging, rel);
-    if (!fs.existsSync(dest)) {
-      await fs.promises.mkdir(path.dirname(dest), { recursive: true });
-      await fs.promises.copyFile(path.join(vaultRoot, f.path), dest);
-    }
-    return rel;
-  }
+  // 5a. media files (embeds, helpers.media, literal asset/zotero URLs): url -> vault path, linked after rendering
+  const registry = new Map<string, string>();
+  const mediaUrl = makeBuildMediaUrl(settings, registry);
 
-  // Records every fonts/<Family>/ folder a page or stylesheet refers to. 
+  // 5b. Records every fonts/<Family>/ folder a page or stylesheet refers to. 
   const usedFonts = new Set<string>();
   const scanFonts = (text: string) => {
     for (const m of text.matchAll(/fonts\/([^/"')\s]+)\//g)) {
       if (m[1]) usedFonts.add(m[1]);
+    }
+  };
+
+  // 5c. Registers every literal asset/zotero/... URL a page or stylesheet contains.
+  const scanZotero = (text: string) => {
+    for (const m of text.matchAll(/asset\/zotero\/[^"')\s?#]+/g)) {
+      const vaultPath = zoteroAssetVaultPath(settings, m[0]);
+      if (vaultPath && !registry.has(m[0])) registry.set(m[0], vaultPath);
     }
   };
 
@@ -142,14 +146,15 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
     try {
       const md = makeMarkdown({
-        app, component: comp, mode: 'build', page: f, destMap, imageUrl: copyImage,
+        app, component: comp, mode: 'build', page: f, destMap, imageUrl: mediaUrl,
       });
       const html = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(app, settings, d, f, files, destMap, md, 'build', helpers),
+        buildRenderData(app, settings, d, f, files, destMap, md, 'build', mediaUrl, helpers),
         { async: true },
       );
       scanFonts(html);
+      scanZotero(html);
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');
       written++;
@@ -164,7 +169,9 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   const cssDir = path.join(destAsset, 'css');
   if (fs.existsSync(cssDir)) {
     for (const n of fs.readdirSync(cssDir).filter((f) => f.endsWith('.css'))) {
-      scanFonts(fs.readFileSync(path.join(cssDir, n), 'utf8'));
+      const css = fs.readFileSync(path.join(cssDir, n), 'utf8');
+      scanFonts(css);
+      scanZotero(css);
     }
   }
   const missingFonts = [...usedFonts].filter((f) => !fs.existsSync(path.join(destAsset, 'fonts', f)));
@@ -173,6 +180,34 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     new Notice(`Build warning: fonts used but not in includeFonts: ${missingFonts.join(', ')}`);
   }
 
+  // 8. link every registered media file into staging (the view's own copy wins)
+  const missingMedia: string[] = [];
+  for (const [url, vaultPath] of registry) {
+    const dest = path.resolve(resolvedStaging, safeDecode(url));
+    const src = path.resolve(vaultRoot, vaultPath);
+    if (!dest.startsWith(resolvedStaging + path.sep) || !src.startsWith(vaultRoot + path.sep)) {
+      console.warn(`MemPal: skipping unsafe media path ${url}`);
+      continue;
+    }
+    if (fs.existsSync(dest)) continue;
+    if (!fs.existsSync(src)) { missingMedia.push(vaultPath); continue; }
+    try {
+      await linkFile(await fs.promises.realpath(src), dest);
+    } catch (err) {
+      console.error(`MemPal: failed to link ${vaultPath}`, err);
+      missingMedia.push(vaultPath);
+    }
+  }
+  if (missingMedia.length) {
+    console.warn(`MemPal: media not linked: ${missingMedia.join(', ')}`);
+    new Notice(`Build warning: ${missingMedia.length} media file(s) not linked (see console).`);
+  }
+
+
+  new Notice(
+    `Built ${written} page(s) to ${resolvedStaging}` +
+    (failed.length ? `; ${failed.length} failed (see console)` : ''),
+  );
 
   new Notice(
     `Built ${written} page(s) to ${resolvedStaging}` +

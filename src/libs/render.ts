@@ -108,6 +108,7 @@ export function buildRenderData(
     paths,
     viewsRootFolder: settings.viewsRootFolder,
     viewHtmlFolder: paths.html,
+    globalEjsFolder: path.join(getGlobalFolder(app, settings), 'ejs'),
     viewPartial: (slug: string, kind: 'header' | 'footer') =>
       path.join(
         getVaultRoot(app),

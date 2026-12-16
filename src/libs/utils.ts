@@ -145,12 +145,30 @@ export function resolveLayoutPath(
 ): { layoutPath: string; error: null } | { layoutPath: null; error: string } {
   const base = getGlobalFolder(app, settings);
   if (!base) return { layoutPath: null, error: 'globalTemplateFolder is not set.' };
-  const layoutPath = path.join(base, 'layout.ejs');
+  const layoutPath = path.join(base, 'ejs', 'layout.ejs');
   
   if (!fs.existsSync(layoutPath)) {
     return { layoutPath: null, error: `layout not found at ${layoutPath}` };
   }
   return { layoutPath, error: null };
+}
+
+/** Global subfolders whose files are served as asset/<dir>/... in every site. */
+export const GLOBAL_ASSET_DIRS = ['css', 'fonts'];
+
+/**
+ * Vault-relative path of an `asset/...` file: the view's own copy if it exists, else the global folder's.
+ * Only works while the global folder is inside the vault.
+ * @param assetPath - A path like `asset/fonts/x.ttf`.
+ */
+export function resolveAssetVaultPath(app: App, settings: MemPalSettings, site: DFile, assetPath: string): string {
+  const vaultRoot = getVaultRoot(app);
+  const viewRel = normalizePath(
+    `${settings.viewsRootFolder || 'Views'}/${String(site.fm.slug)}/1-html/${assetPath}`);
+  if (fs.existsSync(path.join(vaultRoot, viewRel))) return viewRel;
+
+  const globalRel = path.relative(vaultRoot, getGlobalFolder(app, settings));
+  return normalizePath(`${globalRel}/${assetPath.replace(/^asset\//, '')}`);
 }
 
 /**

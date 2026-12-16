@@ -209,7 +209,11 @@ export function makeCss(app: App, settings: MemPalSettings, site: DFile, mode: '
       return files.map((n) => `<link href="asset/css/${n}" rel="stylesheet" type="text/css">`).join('\n');
     }
 
-    const dirs = [getViewPaths(app, settings, site).css, getGlobalFolder(app, settings)];
+    const dirs = [
+      getViewPaths(app, settings, site).css, 
+      path.join(getGlobalFolder(app, settings), 'css')
+    ];
+    
     const text = files.map((n) => {
       const file = dirs.map((dir) => path.join(dir, n)).find((p) => fs.existsSync(p));
       if (file) return absolutizeCssUrls(fs.readFileSync(file, 'utf8'));

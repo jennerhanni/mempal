@@ -9,7 +9,7 @@
           
 import ejs from 'ejs';
 
-import { Component, ItemView, normalizePath, Notice, TFile, WorkspaceLeaf } from 'obsidian';
+import { Component, ItemView, Notice, TFile, WorkspaceLeaf } from 'obsidian';
 import { DFile, HistoryEntry } from '../libs/types.js';
 
 import { 
@@ -17,6 +17,7 @@ import {
   getDestMap, 
   hasLink, 
   LEAF_SCOPE_CLASS,
+  resolveAssetVaultPath,
   resolveLayoutPath, 
   rewriteAssetUrls, 
   slugifyHeading 
@@ -273,9 +274,9 @@ export class MemPalHtmlLeaf extends ItemView {
         buildRenderData(this.app, settings, this.site, dFile, files, destMap, md, 'leaf'),
         { async: true },
       );
-      const base = `${settings.viewsRootFolder || 'Views'}/${String(this.site.fm.slug)}/1-html`;
+      const site = this.site;
       body.innerHTML = rewriteAssetUrls(html, (p) =>
-        this.app.vault.adapter.getResourcePath(normalizePath(`${base}/${p}`)));
+        this.app.vault.adapter.getResourcePath(resolveAssetVaultPath(this.app, settings, site, p)));
       this.activateScripts(body);
 
     } catch (err) {

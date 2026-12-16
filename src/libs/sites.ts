@@ -20,6 +20,7 @@ import {
   getDestMap, 
   getGlobalFolder,
   getViewPaths,
+  GLOBAL_ASSET_DIRS,
   isUnsafeFolder, 
   getVaultRoot, 
   resolveLayoutPath 
@@ -71,12 +72,11 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     console.warn(`MemPal: no asset folder at ${asset}`);
   }
 
-  // 3b. global css (normalize.css, global.css) is linked as asset/css so copy it in too
-  const destCss = path.join(destAsset, 'css');
-  await fs.promises.mkdir(destCss, { recursive: true });
-  for (const n of fs.readdirSync(getGlobalFolder(app, settings)).filter((f) => f.endsWith('.css'))) {
-    const dest = path.join(destCss, n);
-    if (!fs.existsSync(dest)) await fs.promises.copyFile(path.join(getGlobalFolder(app, settings), n), dest);
+  // 3b. global assets (css, fonts) are linked as asset/..., so copy them in; the view's own files win
+  for (const dir of GLOBAL_ASSET_DIRS) {
+    const src = path.join(getGlobalFolder(app, settings), dir);
+    if (!fs.existsSync(src)) continue;
+    await fs.promises.cp(src, path.join(destAsset, dir), { recursive: true, force: false, errorOnExist: false });
   }
 
   // 4. create the helpers, and map every file to its destination name

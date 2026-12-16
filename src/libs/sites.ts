@@ -125,7 +125,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
       });
       const html = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(app, settings, d, f, files, md, 'build', helpers),
+        buildRenderData(app, settings, d, f, files, destMap, md, 'build', helpers),
         { async: true },
       );
       await fs.promises.writeFile(

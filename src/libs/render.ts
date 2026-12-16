@@ -14,8 +14,7 @@ import {
   App, 
   getFrontMatterInfo, 
   getLinkpath, 
-  MarkdownRenderer, 
-  TFile 
+  MarkdownRenderer
 } from 'obsidian';
 
 import type { DFile, MemPalSettings } from './types.js';
@@ -29,6 +28,7 @@ import {
   getViewPaths, 
   getZoteroUrl, 
   hasLink, 
+  isoDate, 
   IMAGE_EXTENSIONS, 
   LEAF_SCOPE_CLASS,
   linkForm, 
@@ -79,8 +79,9 @@ export function makeHelpers(app: App, settings: MemPalSettings, site: DFile) {
     },
 
     hasLink,
+    isoDate,
     linkForm,
-    getZoteroUrl,
+    getZoteroUrl
   };
   return helpers;
 }
@@ -92,6 +93,7 @@ export function buildRenderData(
   site: DFile,
   page: DFile,
   files: DFile[],
+  destMap: Map<string, string>,
   md: ReturnType<typeof makeMarkdown>,
   mode: 'leaf' | 'build',
   helpers = makeHelpers(app, settings, site),
@@ -116,7 +118,12 @@ export function buildRenderData(
       ),
     zoteroUrl: getZoteroUrl(site.fm),
     mode,
-    helpers: {...helpers, md, css: makeCss(app, settings, site, mode)}
+    helpers: {
+      ...helpers, 
+      md, 
+      css: makeCss(app, settings, site, mode),
+      href: (f: DFile) => (destMap.has(f.path) ? `${destMap.get(f.path)}.html` : ''),
+    }
   };
 }
 

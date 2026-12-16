@@ -16,6 +16,16 @@ export const QUERIES_LIBRARY: Record<string, QueryEntry> = {
   'all-views': matchQuery('class', 'is', '🎓 View'),
   'property-match': ({ property = '', op = 'is', value = '' }) =>
     matchQuery(property, op, value),
+  'all-entry-articles': {
+    where: {
+      op: 'and',
+      children: [
+        { property: 'class', op: 'is', value: '🎓 Entry' },
+        { property: 'classType', op: 'is', value: '🔑 Article' },
+      ],
+    },
+    sort: { key: 'hasDate', direction: 'desc' },
+  },
 };
 
 function matchQuery(property: string, op: Operator, value: string): QueryDef {

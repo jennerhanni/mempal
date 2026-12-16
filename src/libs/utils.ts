@@ -209,6 +209,17 @@ export function hasLink(value: unknown, target: string): boolean {
   return values.some((v) => linkForm(v) === wanted);
 }
 
+/**********/
+/* Dates **/
+/**********/
+
+/** First YYYY-MM-DD found in a frontmatter value such as `[[📅 2026-12-15]]`, or '' if none. */
+export function isoDate(value: unknown): string {
+  const values: string[] = [];
+  flatten(value, values);
+  return values.map((v) => /\d{4}-\d{2}-\d{2}/.exec(v)?.[0] ?? '').find(Boolean) ?? '';
+}
+
 /**************************/
 /* Zotero collection url **/
 /**************************/

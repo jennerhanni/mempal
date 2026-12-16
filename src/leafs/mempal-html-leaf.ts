@@ -270,7 +270,7 @@ export class MemPalHtmlLeaf extends ItemView {
 
       const html = await ejs.renderFile(
         layout.layoutPath,
-        buildRenderData(this.app, settings, this.site, dFile, files, md, 'leaf'),
+        buildRenderData(this.app, settings, this.site, dFile, files, destMap, md, 'leaf'),
         { async: true },
       );
       const base = `${settings.viewsRootFolder || 'Views'}/${String(this.site.fm.slug)}/1-html`;

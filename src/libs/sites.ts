@@ -85,6 +85,9 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   if (d.tFile) d.body = await app.vault.cachedRead(d.tFile);
   const comp = new Component();
   comp.load();
+  if (![...destMap.values()].includes('index')) {
+    new Notice(`${d.basename}: entryFile is missing or not published to this site; no index.html.`);
+  }
 
   // 5. copy a body image into staging/asset/img
   // unless the view's assets already have it).

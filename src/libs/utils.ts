@@ -386,26 +386,25 @@ export function scopeCss(css: string, scope: string): string {
 
 /**
  * Maps each publishable file's vault path to its destination filename (no extension).
- * The first INDEX_CLASS_TYPE file becomes `index`; the rest use slug, uniqueId, or citekey.
+ * The site's entryFile becomes `index`; the rest use slug, uniqueId, or citekey.
  * Files with no usable name are left out.
- * @param site - The site's DFile, used in warnings.
+ * @param site - The site's DFile; its entryFile property picks the index page.
  * @param files - Files that publish to the site.
  */
 export function getDestMap(site: DFile, files: DFile[]): Map<string, string> {
   const out = new Map<string, string>();
-  let indexTaken = false;
+  const entries: string[] = [];
+  flatten(site.fm.entryFile, entries);
+  const entryName = entries[0] ? linkForm(entries[0]) : '';
+  let indexFound = false;
 
   for (const f of files) {
-    const wantsIndex = hasLink(f.fm.classType, INDEX_CLASS_TYPE);
     let name: string;
 
-    if (wantsIndex && !indexTaken) {
+    if (entryName && normalize(f.basename) === entryName) {
       name = 'index';
-      indexTaken = true;
+      indexFound = true;
     } else {
-      if (wantsIndex) {
-        console.warn(`MemPal: more than one ${INDEX_CLASS_TYPE} publishes to ${site.basename}; ${f.path} will not be index.html`);
-      }
       name = String(f.fm.slug || f.fm.uniqueId || f.fm.citekey || '').trim();
     }
 
@@ -414,6 +413,10 @@ export function getDestMap(site: DFile, files: DFile[]): Map<string, string> {
       continue;
     }
     out.set(f.path, name);
+  }
+
+  if (!indexFound) {
+    console.warn(`MemPal: ${site.basename}: entryFile "${entryName || 'not set'}" does not publish to this site; no index.html`);
   }
   return out;
 }

@@ -23,6 +23,7 @@ import { getDFilesFromQuery } from './search.js';
 
 import { 
   absolutizeCssUrls,
+  getFontFamilies,
   getGlobalFolder,
   getVaultRoot, 
   getViewPaths, 
@@ -124,6 +125,7 @@ export function buildRenderData(
       md, 
       css: makeCss(app, settings, site, mode),
       href: (f: DFile) => (destMap.has(f.path) ? `${destMap.get(f.path)}.html` : ''),
+      fonts: makeFonts(app, settings, site, mode),
     }
   };
 }
@@ -195,6 +197,32 @@ export function makeMarkdown(ctx: MdContext) {
       }
     }
     return el.innerHTML.replace(/ data-mempal-src=/g, ' src=');
+  };
+}
+
+/**
+ * Creates the fonts() template helper: includes each includeFonts family's font.css.
+ * In the build it returns <link> tags into the copied family folders. In the leaf it returns one
+ * <style> block whose url()s point at asset/fonts/<Family>/, served from the global folder.
+ */
+export function makeFonts(app: App, settings: MemPalSettings, site: DFile, mode: 'leaf' | 'build') {
+  const FONT_CSS = 'font.css';
+
+  return function fonts(): string {
+    const families = getFontFamilies(app, settings, site);
+    if (!families.length) return '';
+    if (mode === 'build') {
+      return families.map((f) => `<link href="asset/fonts/${f}/${FONT_CSS}" rel="stylesheet" type="text/css">`).join('\n');
+    }
+
+    const root = path.join(getGlobalFolder(app, settings), 'fonts');
+    const text = families.map((f) => {
+      const file = path.join(root, f, FONT_CSS);
+      if (fs.existsSync(file)) return absolutizeCssUrls(fs.readFileSync(file, 'utf8'), `asset/fonts/${f}`);
+      console.warn(`MemPal: ${f} has no ${FONT_CSS}`);
+      return '';
+    }).join('\n');
+    return `<style>${scopeCss(text, LEAF_SCOPE_CLASS)}</style>`;
   };
 }
 

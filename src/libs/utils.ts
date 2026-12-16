@@ -154,7 +154,7 @@ export function resolveLayoutPath(
 }
 
 /** Global subfolders whose files are served as asset/<dir>/... in every site. */
-export const GLOBAL_ASSET_DIRS = ['css', 'fonts'];
+export const GLOBAL_ASSET_DIRS = ['css'];
 
 /**
  * Vault-relative path of an `asset/...` file: the view's own copy if it exists, else the global folder's.
@@ -341,13 +341,37 @@ export const IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'av
 export const LEAF_SCOPE_CLASS = 'mempal-leaf-body';
 
 /**
- * Fixes relative url(...) references in CSS read from asset/css so they resolve from a page:
- * `../fonts/x.woff2` becomes `asset/fonts/x.woff2`. Absolute, data:, and fragment URLs are kept.
+ * Fixes relative url(...) references in a stylesheet so they resolve from a page:
+ * with the default base, `../fonts/x.woff2` becomes `asset/fonts/x.woff2`.
+ * Absolute, data:, and fragment URLs are kept.
  * @param css - Stylesheet text.
+ * @param baseDir - The stylesheet's own folder, relative to the page.
  */
-export function absolutizeCssUrls(css: string): string {
+export function absolutizeCssUrls(css: string, baseDir = 'asset/css'): string {
   return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (m, q: string, u: string) =>
-    /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u) ? m : `url(${q}${path.posix.join('asset/css', u)}${q})`);
+    /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u) ? m : `url(${q}${path.posix.join(baseDir, u)}${q})`);
+}
+
+/**
+ * Resolves the site's includeFonts entries to family folders in global/fonts.
+ * An entry must exactly equal a folder name (case included); others are warned about and skipped.
+ * @param site - The site's DFile.
+ */
+export function getFontFamilies(app: App, settings: MemPalSettings, site: DFile): string[] {
+  const wanted: string[] = [];
+  flatten(site.fm.includeFonts, wanted);
+  if (!wanted.length) return [];
+
+  const root = path.join(getGlobalFolder(app, settings), 'fonts');
+  const folders = fs.existsSync(root)
+    ? fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name)
+    : [];
+
+  return [...new Set(wanted)].filter((name) => {
+    if (folders.includes(name)) return true;
+    console.warn(`MemPal: includeFonts "${name}" is not a folder in ${root}`);
+    return false;
+  });
 }
 
 /**

@@ -18,6 +18,7 @@ import { buildRenderData, getSiteFiles, makeHelpers, makeMarkdown } from './rend
 import { 
   emptyFolder, 
   getDestMap, 
+  getFontFamilies,
   getGlobalFolder,
   getViewPaths,
   GLOBAL_ASSET_DIRS,
@@ -61,6 +62,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   // 3. copy the view's assets into staging, so asset/... URLs resolve
   const { asset } = getViewPaths(app, settings, d);
   const destAsset = path.join(resolvedStaging, 'asset');
+
   if (fs.existsSync(asset)) {
     try {
       await fs.promises.cp(asset, destAsset, { recursive: true });
@@ -72,25 +74,37 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     console.warn(`MemPal: no asset folder at ${asset}`);
   }
 
-  // 3b. global assets (css, fonts) are linked as asset/..., so copy them in; the view's own files win
+  // 3b. global css is linked as asset/css/..., and each includeFonts family folder is copied whole
+  const families = getFontFamilies(app, settings, d);
+  const globalFolder = getGlobalFolder(app, settings);
+
   for (const dir of GLOBAL_ASSET_DIRS) {
-    const src = path.join(getGlobalFolder(app, settings), dir);
+    const src = path.join(globalFolder, dir);
     if (!fs.existsSync(src)) continue;
     await fs.promises.cp(src, path.join(destAsset, dir), { recursive: true, force: false, errorOnExist: false });
+  }
+
+  for (const family of families) {
+    await fs.promises.cp(
+      path.join(globalFolder, 'fonts', family), path.join(destAsset, 'fonts', family),
+      { recursive: true, force: false, errorOnExist: false });
   }
 
   // 4. create the helpers, and map every file to its destination name
   const helpers = makeHelpers(app, settings, d);
   const destMap = getDestMap(d, files);
+
   if (d.tFile) d.body = await app.vault.cachedRead(d.tFile);
+  
   const comp = new Component();
   comp.load();
+  
   if (![...destMap.values()].includes('index')) {
     new Notice(`${d.basename}: entryFile is missing or not published to this site; no index.html.`);
   }
 
-  // 5. copy a body image into staging/asset/img
-  // unless the view's assets already have it).
+  // 5. small tools used while rendering
+  // copies a body image into staging/asset/img unless the view's assets already have it. 
   async function copyImage(f: TFile): Promise<string> {
     const rel = `asset/img/${f.name}`;
     const dest = path.join(resolvedStaging, rel);
@@ -101,26 +115,30 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     return rel;
   }
 
+  // Records every fonts/<Family>/ folder a page or stylesheet refers to. 
+  const usedFonts = new Set<string>();
+  const scanFonts = (text: string) => {
+    for (const m of text.matchAll(/fonts\/([^/"')\s]+)\//g)) {
+      if (m[1]) usedFonts.add(m[1]);
+    }
+  };
+
   // 6. render each file through layout.ejs
   let written = 0;
   const failed: string[] = [];
 
-
   for (const f of files) {
     if (!f.tFile) continue;
-
 
     const raw = await app.vault.cachedRead(f.tFile);
     const info = getFrontMatterInfo(raw);
     f.body = raw.slice(info.contentStart);
-
 
     const destFilename = destMap.get(f.path);
     if (!destFilename) {
       failed.push(f.path);
       continue;
     }
-
 
     try {
       const md = makeMarkdown({
@@ -131,6 +149,7 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
         buildRenderData(app, settings, d, f, files, destMap, md, 'build', helpers),
         { async: true },
       );
+      scanFonts(html);
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');
       written++;
@@ -140,6 +159,20 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     }
   }
   comp.unload();
+
+  // 7. warn about fonts the pages or css use that were not copied into staging
+  const cssDir = path.join(destAsset, 'css');
+  if (fs.existsSync(cssDir)) {
+    for (const n of fs.readdirSync(cssDir).filter((f) => f.endsWith('.css'))) {
+      scanFonts(fs.readFileSync(path.join(cssDir, n), 'utf8'));
+    }
+  }
+  const missingFonts = [...usedFonts].filter((f) => !fs.existsSync(path.join(destAsset, 'fonts', f)));
+  if (missingFonts.length) {
+    console.warn(`MemPal: fonts referenced but not copied: ${missingFonts.join(', ')}`);
+    new Notice(`Build warning: fonts used but not in includeFonts: ${missingFonts.join(', ')}`);
+  }
+
 
   new Notice(
     `Built ${written} page(s) to ${resolvedStaging}` +

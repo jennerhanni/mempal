@@ -363,6 +363,14 @@ export function normalize(s: string): string {
     .toLowerCase();
 }
 
+/** Normalizes `#abc`, `abc`, `#aabbcc`, or `AABBCC` to `#aabbcc`; returns '' if it isn't a hex color. */
+export function normalizeHex(s: string): string {
+  const raw = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s.trim())?.[1];
+  if (!raw) return '';
+  const full = raw.length === 3 ? [...raw].map((c) => c + c).join('') : raw;
+  return `#${full.toLowerCase()}`;
+}
+
 /**
  * Extracts the normalized link target from a value, stripping brackets,
  * alias, heading, block reference, folder path, and `.md` extension.

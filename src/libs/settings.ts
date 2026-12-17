@@ -11,14 +11,18 @@ import fs from 'fs';
 import path from 'path';
 
 import { App, 
+         ColorComponent,
          FileSystemAdapter, 
          Notice, 
          PluginSettingTab, 
+         setIcon,
          Setting, 
-         SettingDefinitionItem } from 'obsidian';
+         SettingDefinitionItem,
+         TextComponent } from 'obsidian';
 
 import { emptyFolder,
          isUnsafeFolder,
+         normalizeHex,
          openHtmlFileInBrowser,
          openMdFile, 
          openPathInNativeApp, 
@@ -26,8 +30,9 @@ import { emptyFolder,
          initViewFolder,
          chgrpRecursive } from './utils.js';
 
+import { FileSuggest } from '../libs/file-suggest.js';
 import { getDFilesFromQuery } from './search.js';
-import { DFile, MemPalSettings, SiteAction } from './types.js';
+import { DFile, MemPalSettings, RibbonItem, SiteAction } from './types.js';
 import { buildSite } from './sites.js';
 import { confirmAction } from '../modals/confirm.js';
 
@@ -49,6 +54,9 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   orphanNoteProperty: 'describedBy',
   orphanNoteKeyword: '🔑 Orphaned Note',
   reorderCustomTemplates: '',
+  hideOtherRibbonIcons: false,
+  showExpandedRibbon: false,
+  ribbonItems: [],
   stripEmojis: false,
   globalTemplateFolder: 'Views/global',
   projectsRootFolder: '/home/jenner/projects',
@@ -90,7 +98,6 @@ export async function loadSettings(plugin: MemPal) {
 export async function saveSettings(plugin: MemPal) {
   await plugin.saveData(plugin.settings);
 }
-
 
 /******************************************/
 /** Actions and icons for the Sites list. */
@@ -247,6 +254,86 @@ export class MemPalSettingsTab extends PluginSettingTab {
     super(app, plugin);
     this.plugin = plugin;
   }
+
+  /** One inline row: icon preview, icon name, tooltip, note picker, color picker + hex, clear. */
+  private renderRibbonRow(setting: Setting, item: RibbonItem) {
+    const save = () => this.plugin.saveAndRebuildRibbon();
+    setting.settingEl.addClass('mempal-ribbon-row');
+    setting.setName(item.tooltip || 'New icon');
+
+    const preview = setting.controlEl.createSpan({ cls: 'mempal-ribbon-preview' });
+    setIcon(preview, item.icon);
+
+    setting.addText((t) => t
+      .setPlaceholder('lucide-icon')
+      .setValue(item.icon)
+      .onChange(async (v) => {
+        item.icon = v.trim();
+        preview.empty();
+        setIcon(preview, item.icon);
+        await save();
+      }));
+
+    setting.addText((t) => t
+      .setPlaceholder('Tooltip (unique)')
+      .setValue(item.tooltip)
+      .onChange(async (v) => {
+        item.tooltip = v.trim();
+        setting.setName(item.tooltip || 'New icon');
+        await save();
+      }));
+
+    setting.addText((t) => {
+      t.setPlaceholder('Note').setValue(item.file);
+      new FileSuggest(this.app, t.inputEl, async (f) => {
+        item.file = f.path;
+        await save();
+      });
+      t.onChange(async (v) => {
+        if (v.trim()) return;
+        item.file = '';
+        await save();
+      });
+    });
+
+    let picker: ColorComponent;
+    let hex: TextComponent;
+
+    setting.addColorPicker((c) => {
+      picker = c;
+      c.setValue(item.color || '#888888').onChange(async (v) => {
+        item.color = v;
+        hex.setValue(v);
+        await save();
+      });
+    });
+
+    setting.addText((t) => {
+      hex = t;
+      t.setPlaceholder('#rrggbb').setValue(item.color).onChange(async (v) => {
+        if (!v.trim()) {
+          item.color = '';
+        } else {
+          const h = normalizeHex(v);
+          if (!h) return;
+          item.color = h;
+          picker.setValue(h);
+        }
+        await save();
+      });
+    });
+
+    setting.addExtraButton((b) => b
+      .setIcon('rotate-ccw')
+      .setTooltip('Use theme color')
+      .onClick(async () => {
+        item.color = '';
+        hex.setValue('');
+        picker.setValue('#888888');
+        await save();
+      }));
+  }
+    
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
@@ -468,6 +555,72 @@ export class MemPalSettingsTab extends PluginSettingTab {
             }
           }
         ]
+      },      {
+        type: 'group',
+        heading: 'Ribbon Icons',
+        items: [
+          {
+            name: 'Hide Non-MemPal Icons',
+            desc: 'Hide every ribbon icon that does not belong to MemPal. This only hides them visually; your Obsidian ribbon settings are unchanged.',
+            render: (setting) => {
+              setting.addToggle((t) => t
+                .setValue(this.plugin.settings.hideOtherRibbonIcons)
+                .onChange(async (v) => {
+                  this.plugin.settings.hideOtherRibbonIcons = v;
+                  await saveSettings(this.plugin);
+                  this.plugin.applyRibbonVisibility();
+                }));
+            },
+          },
+          {
+            name: 'Show Expanded Ribbon',
+            desc: 'Add the icons below to the ribbon. Each opens its note; Ctrl/Cmd-click opens it in a new tab. Tooltips must be unique.',
+            render: (setting) => {
+              setting.addToggle((t) => t
+                .setValue(this.plugin.settings.showExpandedRibbon)
+                .onChange(async (v) => {
+                  this.plugin.settings.showExpandedRibbon = v;
+                  await saveSettings(this.plugin);
+                  this.plugin.buildExpandedRibbon();
+                }));
+            },
+          }
+        ],
+      },
+      {
+        type: 'list',
+        heading: 'Manage Ribbon Icons',
+        emptyState: 'No ribbon icons yet.',
+        addItem: {
+          name: 'Add icon',
+          action: async () => {
+            const items = this.plugin.settings.ribbonItems;
+            let n = items.length + 1;
+            while (items.some((i) => i.tooltip === `New icon ${n}`)) n++;
+            items.push({ tooltip: `New icon ${n}`, icon: 'file-text', file: '', color: '' });
+            await saveSettings(this.plugin);
+            this.update();
+            this.plugin.rebuildExpandedRibbon();
+          },
+        },
+        onReorder: async (oldIndex: number, newIndex: number) => {
+          const items = this.plugin.settings.ribbonItems;
+          const [moved] = items.splice(oldIndex, 1);
+          if (moved) items.splice(newIndex, 0, moved);
+          await saveSettings(this.plugin);
+          this.plugin.rebuildExpandedRibbon();
+        },
+        onDelete: async (idx: number) => {
+          this.plugin.settings.ribbonItems.splice(idx, 1);
+          await saveSettings(this.plugin);
+          this.update();
+          this.plugin.rebuildExpandedRibbon();
+        },
+        items: this.plugin.settings.ribbonItems.map((item) => ({
+          name: item.tooltip || 'New icon',
+          searchable: false,
+          render: (setting: Setting) => this.renderRibbonRow(setting, item),
+        })),
       },
       { 
         type: 'group', 

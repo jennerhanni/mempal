@@ -22,7 +22,29 @@ strong, em {
 .mempal-danger {
   color: var(--text-error);
 }
+
 .mempal-danger:hover {
   color: var(--text-error);
   background-color: var(--background-modifier-error-hover);
+}
+
+/* ribbon */
+.mempal-ribbon-row .setting-item-control { 
+  flex-wrap: wrap; 
+  gap: 6px; 
+}
+
+.mempal-ribbon-row input[type='text'] { 
+  width: 9em; 
+}
+
+.mempal-ribbon-preview { 
+  display: inline-flex; 
+  width: 1.5em; 
+  height: 1.5em; 
+  align-items: center; 
+}
+
+body.mempal-hide-other-ribbon .side-dock-actions .side-dock-ribbon-action:not(.mempal-ribbon) {
+  display: none;
 }

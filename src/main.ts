@@ -8,9 +8,13 @@
 */
 
 import {
+  debounce,
+  Keymap,
 	Menu,
 	Notice,
+  PaneType,
 	Plugin,
+  TFile
 } from 'obsidian';
 
 import {
@@ -24,7 +28,7 @@ import { MemPalHtmlLeaf, LEAF_TYPE_HTML } from './leafs/mempal-html-leaf.js';
 
 import { registerCommands } from './libs/commands.js';
 import { initSearch } from './libs/search.js';  
-import { MemPalSettings } from './libs/types.js';
+import { MemPalSettings, RibbonInternals } from './libs/types.js';
 
 /**************************************************************************/
 /* This is the plugin's entry point. Obsidian creates one instance of     */
@@ -53,6 +57,9 @@ export default class MemPal extends Plugin {
 
     // Set obsidian interface elements.
     this.setRibbonIcon();
+    this.buildExpandedRibbon();
+    this.applyRibbonVisibility();
+    this.register(() => document.body.classList.remove('mempal-hide-other-ribbon'));
     this.setStatusBar();
 
     // Register commands.
@@ -94,31 +101,109 @@ export default class MemPal extends Plugin {
     this.register(() => styleEl.remove());
   } 
 
-  /************************************/
-  /** set ribbon icon and status bar **/
-  /************************************/
+  /*********************/
+  /** set ribbon icon **/
+  /*********************/
   
   // Add a ribbon icon to open MemPal Settings 
-  private setRibbonIcon() {    
-    const ribbonIconEl = this.addRibbonIcon('landmark', 'MemPal', (_evt: MouseEvent) => {
-			new Notice('Opening MemPal Settings');
+  // Core MemPal ribbon buttons, in display order: settings, menu, open view, build view.
+  private setRibbonIcon() {
+    this.addRibbonIcon('landmark', 'MemPal Settings', (_evt: MouseEvent) => {
+      new Notice('Opening MemPal Settings');
       openSettings(this);
-    });
-    ribbonIconEl.addClass('mempal-ribbon');
+    }).addClass('mempal-ribbon');
 
-    const buildEl = this.addRibbonIcon('hammer', 'MemPal: build site', () => {
-      new Notice('foo');
-    });
-    buildEl.addClass('mempal-ribbon');
-    
-    this.addRibbonIcon('star', 'MemPal', (evt) => {
+    this.addRibbonIcon('star', 'MemPal Menu Example', (evt) => {
       const menu = new Menu();
       menu.addItem((i) => i.setTitle('Settings').setIcon('settings').onClick(() => openSettings(this)));
       menu.addItem((i) => i.setTitle('Build site').setIcon('hammer').onClick(() => { /* build */ }));
       menu.showAtMouseEvent(evt);
-    });
-  }  
+    }).addClass('mempal-ribbon');
+
+    this.addRibbonIcon('eye', 'MemPal: open view', () => {
+      this.runCommand('mempal:open-view');
+    }).addClass('mempal-ribbon');
+
+    this.addRibbonIcon('hammer', 'MemPal: build view', () => {
+      this.runCommand('mempal:build-view');
+    }).addClass('mempal-ribbon');
+  }
+
+  /** Runs a registered command by its full id (`pluginId:commandId`). */
+  private runCommand(id: string) {
+    const commands = (this.app as unknown as {
+      commands: { executeCommandById(id: string): boolean };
+    }).commands;
+    if (!commands.executeCommandById(id)) new Notice(`MemPal: command not found: ${id}`);
+  }
+
+  private ribbonEntries: { el: HTMLElement; id: string }[] = [];
+
+  /** Hides or shows every ribbon icon that isn't ours (CSS only; Obsidian's own settings stay untouched). */
+  applyRibbonVisibility() {
+    document.body.classList.toggle('mempal-hide-other-ribbon', this.settings.hideOtherRibbonIcons);
+  }
   
+  /** Rebuilds the ribbon shortly after the last structural change (add, delete, reorder). */
+  rebuildExpandedRibbon = debounce(() => this.buildExpandedRibbon(), 600, true);
+
+  /** Saves settings and rebuilds the ribbon once, shortly after the last row edit. */
+  saveAndRebuildRibbon = debounce(() => {
+    void saveSettings(this).then(() => this.buildExpandedRibbon());
+  }, 600, true);
+
+  /** Removes our buttons from the DOM and from Obsidian's ribbon registry. */
+  private clearExpandedRibbon() {
+    const ribbon = this.app.workspace.leftRibbon as unknown as RibbonInternals;
+    for (const { el, id } of this.ribbonEntries) {
+      el.remove();
+      try {
+        ribbon.removeRibbonAction?.(id);
+      } catch (e) {
+        console.warn(`MemPal: could not unregister ribbon item ${id}`, e);
+      }
+    }
+    this.ribbonEntries = [];
+  }
+
+  /** Recreates the extra ribbon buttons from settings (if enabled). */
+  buildExpandedRibbon() {
+    this.clearExpandedRibbon();
+    if (!this.settings.showExpandedRibbon) return;
+
+    const seen = new Set<string>();
+    for (const item of this.settings.ribbonItems) {
+      const title = item.tooltip.trim();
+      if (!title) continue;
+      if (seen.has(title)) {
+        console.warn(`MemPal: duplicate ribbon tooltip "${title}" skipped`);
+        new Notice(`Ribbon: duplicate tooltip "${title}" skipped. Tooltips must be unique.`);
+        continue;
+      }
+      seen.add(title);
+
+      const el = this.addRibbonIcon(item.icon.trim() || 'file-text', title, (evt: MouseEvent) => {
+        void this.openRibbonFile(item.file, Keymap.isModEvent(evt));
+      });
+      el.addClass('mempal-ribbon');
+      if (item.color) el.style.color = item.color;
+      this.ribbonEntries.push({ el, id: `${this.manifest.id}:${title}` });
+    }
+  }
+
+  /** Opens a note in the current tab, or in a new one on Ctrl/Cmd-click. */
+  private async openRibbonFile(path: string, newLeaf: PaneType | boolean) {
+    const f = this.app.vault.getAbstractFileByPath(path);
+    if (!(f instanceof TFile)) {
+      new Notice(path ? `Ribbon: file not found: ${path}` : 'Ribbon: no file set for this icon.');
+      return;
+    }
+    await this.app.workspace.getLeaf(newLeaf).openFile(f);
+  }
+  
+  /********************/
+  /** set status bar **/
+  /********************/
   
   // Add the date to the lower righthand status bar
   private setStatusBar() {
@@ -148,7 +233,12 @@ export default class MemPal extends Plugin {
 	/* Called when the plugin is disabled. Anything registered with the */
 	/* `register*` helpers is cleaned up automatically.                 */
 	/********************************************************************/
-	 onunload() {}
+	 onunload() {
+    this.rebuildExpandedRibbon.cancel();
+    this.saveAndRebuildRibbon.cancel();
+    void saveSettings(this);
+    this.clearExpandedRibbon();
+  }
 
 }
 

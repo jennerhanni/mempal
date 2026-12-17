@@ -27,6 +27,9 @@ export interface MemPalSettings {
   orphanNoteProperty: string;
   orphanNoteKeyword: string;
   reorderCustomTemplates: string;
+  hideOtherRibbonIcons: boolean;
+  showExpandedRibbon: boolean;
+  ribbonItems: RibbonItem[];
   stripEmojis: boolean;
   globalTemplateFolder: string;
   projectsRootFolder: string;
@@ -36,6 +39,19 @@ export interface MemPalSettings {
   properties: string[];
   templates: string[];
   views: string[];
+}
+
+/** Undocumented ribbon method Obsidian itself uses when a plugin unloads. */
+export interface RibbonInternals {
+  removeRibbonAction?(id: string): void;
+}
+
+// defines an icon on obsidian's lefthand ribbon 
+export interface RibbonItem {
+  tooltip: string;   // unique; also the button's hover label
+  icon: string;      // Lucide icon name
+  file: string;      // vault path of a markdown note
+  color: string;     // '#rrggbb', or '' for the theme color
 }
 
 /** History  */

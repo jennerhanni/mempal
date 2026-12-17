@@ -17,6 +17,7 @@ import { openSettings } from './settings.js';
 import { ExampleModal } from '../modals/example.js'
 import { ViewPickerModal } from '../modals/view-picker.js';
 import { getDFilesFromQuery } from './search.js';
+import { buildSite } from './sites.js';
 
 /**
  * Registers all MemPal commands with the Obsidian command palette.
@@ -53,6 +54,18 @@ export function registerCommands(plugin: any) {
     id: 'open-html-leaf',
     name: 'Open MemPal HTML leaf',
     callback: () => plugin.activateHtmlLeaf(),
+  });
+
+  // Build a view's site into staging
+  plugin.addCommand({
+    id: 'build-view',
+    name: 'Build View',
+    callback: () => {
+      const views = getDFilesFromQuery('all-views');
+      new ViewPickerModal(plugin.app, views, async (d) => {
+        await buildSite(plugin.app, d, plugin.settings, plugin);
+      }).open();
+    },
   });
 
   plugin.addCommand({

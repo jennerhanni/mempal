@@ -35,6 +35,7 @@ import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, RibbonItem, SiteAction } from './types.js';
 import { buildSite } from './sites.js';
 import { confirmAction } from '../modals/confirm.js';
+import { reorderProperties } from './reorder.js';
 
 import MemPal from '../main.js';
 
@@ -68,9 +69,9 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   views: []
 };
 
-/*****************************************************/
-/** Specifies the factory defaults for all settings. */
-/*****************************************************/
+/*****************************/
+/** Opens the settings tab. **/
+/*****************************/
 
 export async function openSettings(plugin: MemPal):Promise<void>
 {
@@ -372,12 +373,12 @@ export class MemPalSettingsTab extends PluginSettingTab {
           }
         ]
       },
-      { 
-        type: 'group', 
-        heading: 'Export Resource Templates', 
+      {
+        type: 'group',
+        heading: 'Set Templates Folder',
         items: [
           {
-            name: 'Source Folder',
+            name: 'Templates Folder',
             desc: 'Folder containing template files.',
             control: {
               type: 'folder',
@@ -385,6 +386,12 @@ export class MemPalSettingsTab extends PluginSettingTab {
               placeholder: 'Templates'
             },
           },
+        ]
+      },
+      { 
+        type: 'group', 
+        heading: 'Export Resource Templates', 
+        items: [
           {
             name: 'Destination Folder',
             desc: 'Where CSV files should be written.',
@@ -404,7 +411,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
           },
           {
             name: 'Optional: Only Export These Templates',
-            desc: 'Comma-separated lowercase template filenames to export. If empty, all files in the source folder will be exported.',
+            desc: 'Comma-separated lowercase template filenames to export. If empty, all files in the templates folder will be exported.',
             control: {
               type: 'text',
               key: 'ertExportCustomTemplates',
@@ -413,7 +420,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
           },
           {
             name: 'Export',
-            desc: 'Convert all files from source folder to CSV in destination folder.',
+            desc: 'Convert all files from templates folder to CSV in destination folder.',
             render: (setting) => {
               setting.addButton((button) => 
                   button.setButtonText("Export")
@@ -424,6 +431,95 @@ export class MemPalSettingsTab extends PluginSettingTab {
             }
           }
         ] 
+      },
+      { 
+        type: 'group',
+        heading: 'Reorder Properties from Template',
+        items: [
+          {
+            name: 'Optional: Only Reorder these Templates',
+            desc: 'Comma-separated lowercase template filenames to reorder. If empty, all files will be reordered.',
+            control: {
+              type: 'text',
+              key: 'reorderCustomTemplates',
+              placeholder: 'ex: entry-article,work'
+            },
+          },
+          {
+            name: 'Reorder Properties',
+            desc: 'Reorder the properties of every note to match the template order. Dry run reports what would change without editing any notes; the report is written to MemPal Reorder Dry Run.md in the vault root.',
+            render: (setting) => {
+              setting.addButton((button) =>
+                button
+                  .setButtonText('Dry run')
+                  .onClick(async () => {
+                    button.setDisabled(true);
+                    try {
+                      await reorderProperties(this.plugin, true);
+                    } finally {
+                      button.setDisabled(false);
+                    }
+                  }),
+              );
+              setting.addButton((button) =>
+                button
+                  .setButtonText('Reorder')
+                  .onClick(async () => {
+                    button.setDisabled(true);
+                    try {
+                      await reorderProperties(this.plugin);
+                    } finally {
+                      button.setDisabled(false);
+                    }
+                  }),
+              );
+            },
+          },
+        ] 
+      },
+      { 
+        type: 'group', 
+        heading: 'Create New Template', 
+        items: [
+          {
+            name: 'New Template Name',
+            desc: 'All lowercase in the form class-classType with dashes for spaces. Templates will be created in the templates folder.',
+            control: {
+              type: 'text',
+              key: 'templatesCreateNew',
+              placeholder: 'keyword-person'
+            },
+          },
+          {
+            name: 'Optional: Reference Template',
+            desc: 'The lowercase template file to copy.',
+            control: {
+              type: 'file',
+              key: 'templatesSourceToCopy',
+              filter: (file) => file.extension === 'md',
+            },
+          },
+          {
+            name: 'Create New Template',
+            render: (setting) => {
+              setting.addButton((button) => 
+                  button.setButtonText("Create Template")
+                        .onClick(async () => {
+                          new Notice('Creating new template file (not!)');
+                        })
+              );
+            }
+          }
+        ]
+      },
+      {
+        type: 'list',
+        heading: 'Manage Resource Templates',
+        emptyState: 'No templates yet.',
+        items: this.plugin.settings.templates.map((templateSlug: string) => ({
+          name: templateSlug,
+          searchable: true,
+        })),
       },
       { 
         type: 'group', 
@@ -467,33 +563,6 @@ export class MemPalSettingsTab extends PluginSettingTab {
           },
         ] 
       },
-      { 
-        type: 'group',
-        heading: 'Reorder Properties',
-        items: [
-          {
-            name: 'Optional: Only Reorder these Templates',
-            desc: 'Comma-separated lowercase template filenames to reorder. If empty, all files will be reordered.',
-            control: {
-              type: 'text',
-              key: 'reorderCustomTemplates',
-              placeholder: 'ex: entry-article,work,entry-article'
-            },
-          },
-          {
-            name: 'Reorder Properties',
-            desc: 'Reorder the properties of every note to match the template order.',
-            render: (setting) => {
-              setting.addButton((button) => 
-                  button.setButtonText("Reorder")
-                        .onClick(async () => {
-                          new Notice('Reordering properties (not!)');
-                        })
-              );
-            }
-          },
-        ] 
-      },
       {
         type: 'list',
         heading: 'Manage Properties',
@@ -504,60 +573,8 @@ export class MemPalSettingsTab extends PluginSettingTab {
         })),
       },
       {
-        type: 'list',
-        heading: 'Manage Resource Templates',
-        emptyState: 'No templates yet.',
-        items: this.plugin.settings.templates.map((templateSlug: string) => ({
-          name: templateSlug,
-          searchable: true,
-        })),
-      },
-      { 
-        type: 'group', 
-        heading: 'Create New Template', 
-        items: [
-          {
-            name: 'New Template Name',
-            desc: 'All lowercase in the form class-classType with dashes for spaces.',
-            control: {
-              type: 'text',
-              key: 'templatesCreateNew',
-              placeholder: 'keyword-person'
-            },
-          },
-          {
-            name: 'Optional: Reference Template',
-            desc: 'The lowercase template file to copy.',
-            control: {
-              type: 'file',
-              key: 'templatesSourceToCopy',
-              filter: (file) => file.extension === 'md',
-            },
-          },
-          {
-            name: 'Destination Folder',
-            desc: 'Folder containing template files.',
-            control: {
-              type: 'folder',
-              key: 'templatesSourceFolder',
-              placeholder: 'Templates'
-            },
-          },
-          {
-            name: 'Create New Template',
-            render: (setting) => {
-              setting.addButton((button) => 
-                  button.setButtonText("Create Template")
-                        .onClick(async () => {
-                          new Notice('Creating new template file (not!)');
-                        })
-              );
-            }
-          }
-        ]
-      },      {
         type: 'group',
-        heading: 'Ribbon Icons',
+        heading: 'Set Ribbon Icon Options',
         items: [
           {
             name: 'Hide Non-MemPal Icons',

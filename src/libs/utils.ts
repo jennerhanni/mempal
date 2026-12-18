@@ -110,6 +110,14 @@ export function getGlobalFolder(app: App, settings: MemPalSettings): string {
   return path.isAbsolute(folder) ? folder : path.join(getVaultRoot(app), folder);
 }
 
+/** Markdown files directly inside the templates folder (no subfolders). */
+export function getTemplateFiles(app: App, settings: MemPalSettings): TFile[] {
+  const folder = normalizePath(settings.templatesSourceFolder);
+  return app.vault
+    .getMarkdownFiles()
+    .filter((f) => f.parent?.path === folder);
+}
+
 /** Finds a markdown file by basename, ignoring variation selectors and case. */
 export function findFileByBasename(app: App, name: string): TFile | null {
   const wanted = linkForm(name);

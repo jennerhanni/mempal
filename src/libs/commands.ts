@@ -10,7 +10,8 @@
 import { 
 	Editor,
 	MarkdownView,
-	type MarkdownFileInfo
+	type MarkdownFileInfo,
+  Notice
 } from 'obsidian';
 
 import { openSettings } from './settings.js';
@@ -18,6 +19,7 @@ import { ExampleModal } from '../modals/example.js'
 import { ViewPickerModal } from '../modals/view-picker.js';
 import { getDFilesFromQuery } from './search.js';
 import { buildSite } from './sites.js';
+import { hexIdArray } from './utils.js';
 
 /**
  * Registers all MemPal commands with the Obsidian command palette.
@@ -63,7 +65,7 @@ export function registerCommands(plugin: any) {
     callback: () => {
       const views = getDFilesFromQuery('all-views');
       new ViewPickerModal(plugin.app, views, async (d) => {
-        await buildSite(plugin.app, d, plugin.settings, plugin);
+        await buildSite(plugin.app, d, plugin.settings);
       }).open();
     },
   });
@@ -89,6 +91,30 @@ export function registerCommands(plugin: any) {
       _ctx: MarkdownView | MarkdownFileInfo,
     ) => {
       editor.replaceSelection('Sample editor command');
+    },
+  });
+
+  
+  plugin.addCommand({
+    id: 'random-hex-string',
+    name: 'Get Random Hex String',
+    callback: async () => {
+      const hexId = hexIdArray();
+      const editor = plugin.app.workspace.getActiveViewOfType(MarkdownView)?.editor;
+      
+        // if (editor) {
+        //   editor.replaceSelection(hexId);
+        //   new Notice(`Inserted ${hexId}`);
+        //   return;
+        // }
+
+        try {
+          await navigator.clipboard.writeText(hexId);
+          new Notice(`Copied ${hexId}`);
+        } catch (e) {
+          console.error('MemPal: clipboard write failed', e);
+          new Notice(`Could not copy to the clipboard: ${hexId}`);
+        }
     },
   });
 

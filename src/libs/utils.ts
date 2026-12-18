@@ -230,6 +230,17 @@ export function hasLink(value: unknown, target: string): boolean {
   return values.some((v) => linkForm(v) === wanted);
 }
 
+/***********/
+/* Misc   **/
+/***********/
+
+export function hexIdArray() {
+  return Array.from(
+    crypto.getRandomValues(new Uint8Array(6)),
+    (byte) => byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
 /**********/
 /* Dates **/
 /**********/

@@ -13,7 +13,7 @@ import path from 'path';
 import { spawn, execFile } from 'child_process';
 import { promisify } from 'util';
 
-import { App, FileSystemAdapter, normalizePath, Notice, TFile } from "obsidian";
+import { App, FileSystemAdapter, normalizePath, Notice, Plugin, TFile } from "obsidian";
 import { DFile, MemPalSettings } from "./types.js";
 
 /**************************/
@@ -239,6 +239,105 @@ export function hexIdArray() {
     crypto.getRandomValues(new Uint8Array(6)),
     (byte) => byte.toString(16).padStart(2, '0'),
   ).join('');
+}
+    
+export function registerFolderLinkOpener(plugin: Plugin) {
+  plugin.registerDomEvent(
+    window,
+    'click',
+    (evt: MouseEvent) => {
+      const target = evt.target as HTMLElement | null;
+      let url: string | undefined;
+      const re = /\[([^\]]*)\]\(<?(file:\/\/[^)>]+)>?\)/;
+
+      // 1. Normal links in Reading view
+      const anchor = target?.closest?.('a[href^="file://"]') as HTMLAnchorElement | null;
+      if (anchor) {
+        url = anchor.href;
+      }
+
+      // 2. Properties and Bases cells
+      if (!url) {
+        const inner = target?.closest?.('.metadata-link-inner') as HTMLElement | null;
+        if (inner) {
+          const dataHref = inner.getAttribute('data-href');
+          if (dataHref?.startsWith('file://')) {
+            url = dataHref;
+          } else {
+            const rawText = inner
+              .closest('.metadata-link')
+              ?.querySelector('.metadata-input-longtext')?.textContent;
+            url = rawText?.match(re)?.[2];
+
+            if (!url) {
+              const key = inner
+                .closest('.metadata-property')
+                ?.getAttribute('data-property-key');
+              const file = plugin.app.workspace.getActiveFile();
+              const fm = file
+                ? plugin.app.metadataCache.getFileCache(file)?.frontmatter
+                : undefined;
+              const realKey =
+                fm && key
+                  ? Object.keys(fm).find((k) => k.toLowerCase() === key.toLowerCase())
+                  : undefined;
+              const raw = realKey ? fm?.[realKey] : undefined;
+              const values: unknown[] = Array.isArray(raw) ? raw : [raw];
+              const label = inner.textContent?.trim();
+              for (const v of values) {
+                const m = typeof v === 'string' ? v.match(re) : null;
+                if (m && ((m as any)[1].trim() === label || values.length === 1)) {
+                  url = m[2];
+                  break;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if (!url) return;
+
+      let path: string;
+      try {
+        path = decodeURIComponent(new URL(url).pathname);
+      } catch (e) {
+        console.error('MemPal bad url', url, e);
+        return;
+      }
+
+      const req = (window as any).require;
+      const fs = req('fs');
+      const { shell } = req('electron');
+
+      let isDir = false;
+      try {
+        isDir = fs.statSync(path).isDirectory();
+      } catch (e: any) {
+        if (e?.code !== 'ENOENT') return;
+        if (/\.[^/\\.]+$/.test(path)) {
+          return;
+        }
+        try {
+          fs.mkdirSync(path, { recursive: true });
+          isDir = true;
+          new Notice(`Created folder ${path}`);
+        } catch (err) {
+          console.error('MemPal mkdir failed', err);
+          new Notice(`Could not create ${path}`);
+          return;
+        }
+      }
+      if (!isDir) return;
+
+      evt.preventDefault();
+      evt.stopImmediatePropagation();
+      shell.openPath(path).then((err: string) => {
+        if (err) new Notice(`Could not open ${path}: ${err}`);
+      });
+    },
+    true,
+  );
 }
 
 /**********/

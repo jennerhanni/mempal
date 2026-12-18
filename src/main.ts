@@ -29,6 +29,7 @@ import { MemPalHtmlLeaf, LEAF_TYPE_HTML } from './leafs/mempal-html-leaf.js';
 import { registerCommands } from './libs/commands.js';
 import { initSearch } from './libs/search.js';  
 import { MemPalSettings, RibbonInternals } from './libs/types.js';
+import { registerFolderLinkOpener } from './libs/utils.js';
 
 /**************************************************************************/
 /* This is the plugin's entry point. Obsidian creates one instance of     */
@@ -61,6 +62,9 @@ export default class MemPal extends Plugin {
     this.applyRibbonVisibility();
     this.register(() => document.body.classList.remove('mempal-hide-other-ribbon'));
     this.setStatusBar();
+
+    // Capture external folder links to avoid Obsidian's warning prompt
+    registerFolderLinkOpener(this);
 
     // Register commands.
     registerCommands(this);

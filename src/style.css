@@ -7,15 +7,25 @@ body {
 
 a {
   color: darkblue;
-  text-decoration: none;
+  padding-bottom: 0.2em;
+  border-bottom: 1px dashed darkblue;
 }
 
 a:hover {
   color: darkred;
+  padding-bottom: 0.2em;
+  border-bottom: 1px dashed darkred;
 }
 
 strong, em {
   color: unset;
+}
+
+p {
+  margin:0;
+}
+p + p {
+  margin-top:0.5em;
 }
 
 /* indicate destructive site actions, e.g. deploy */
@@ -47,4 +57,34 @@ strong, em {
 
 body.mempal-hide-other-ribbon .side-dock-actions .side-dock-ribbon-action:not(.mempal-ribbon) {
   display: none;
+}
+
+/** top-level mempal-html-leaf header and content **/
+
+.workspace-leaf-content[data-type="mempal-html-leaf"] > .view-header {
+  display: none;
+}
+
+.workspace-leaf-content[data-type="mempal-html-leaf"] .view-content {
+  padding: 0;
+  margin-bottom: 0;
+  scrollbar-color: var(--scrollbar-thumb-bg) rgb(208, 215, 207);
+}
+
+.workspace-leaf-content[data-type="mempal-html-leaf"] > .view-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.workspace-leaf-content[data-type="mempal-html-leaf"] .mempal-header-host {
+  flex: 0 0 auto;
+}
+
+.workspace-leaf-content[data-type="mempal-html-leaf"] .mempal-leaf-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  overflow-y: auto;
 }

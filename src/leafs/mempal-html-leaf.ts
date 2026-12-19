@@ -193,11 +193,9 @@ export class MemPalHtmlLeaf extends ItemView {
       const a = (ev.target as HTMLElement | null)?.closest('a');
       if (!a) return;
 
-
       // data-href is Obsidian's link text; data-path and relative hrefs come from templates
       const raw = a.getAttribute('data-href') ?? a.getAttribute('data-path') ?? a.getAttribute('href') ?? '';
       if (!raw || raw === '#' || /^[a-z][a-z0-9+.-]*:/i.test(raw)) return;
-
 
       ev.preventDefault();
       ev.stopPropagation();
@@ -205,12 +203,15 @@ export class MemPalHtmlLeaf extends ItemView {
       const frag = rest.pop() ?? '';
       if (!link) { this.scrollToHeading(frag); return; }
 
-
       // destination names (index.html, slug.html) map back to their vault files
       const file = this.destFiles.get(link.replace(/\.html$/, ''))
         ?? this.app.metadataCache.getFirstLinkpathDest(link, this.page?.path ?? '');
       if (!(file instanceof TFile)) { new Notice(`Not found: ${raw}`); return; }
-
+ 
+      if (file.extension !== 'md') {
+        void this.app.workspace.getLeaf('tab').openFile(file);
+        return;
+      }
 
       const newView = a.getAttribute('data-newview');
       void (newView ? this.goPageInView(newView, file) : this.goPage(file))

@@ -203,12 +203,6 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     new Notice(`Build warning: ${missingMedia.length} media file(s) not linked (see console).`);
   }
 
-
-  new Notice(
-    `Built ${written} page(s) to ${resolvedStaging}` +
-    (failed.length ? `; ${failed.length} failed (see console)` : ''),
-  );
-
   new Notice(
     `Built ${written} page(s) to ${resolvedStaging}` +
     (failed.length ? `; ${failed.length} failed (see console)` : ''),

@@ -36,6 +36,8 @@ import { DFile, MemPalSettings, RibbonItem, SiteAction } from './types.js';
 import { buildSite } from './sites.js';
 import { confirmAction } from '../modals/confirm.js';
 import { reorderProperties } from './reorder.js';
+import { exportResourceTemplates } from './export.js';
+import { generateWorkTemplate, openWorkTemplate } from './work-template.js';
 
 import MemPal from '../main.js';
 
@@ -52,6 +54,7 @@ export const DEFAULT_SETTINGS: MemPalSettings = {
   ertDestFolder: 'Templates/csv',
   ertStripBrackets: true,
   ertExportCustomTemplates: '',
+  ertCombineTemplates: false,
   orphanNoteProperty: 'describedBy',
   orphanNoteKeyword: '🔑 Orphaned Note',
   reorderCustomTemplates: '',
@@ -388,6 +391,38 @@ export class MemPalSettingsTab extends PluginSettingTab {
           },
         ]
       },
+      {
+        type: 'group',
+        heading: 'Generate Work Template',
+        items: [
+          {
+            name: 'Generate work.md',
+            desc: 'Rebuild work.md in the templates folder from zotlit-profile.default. This overwrites the existing work.md.',
+            render: (setting) => {
+              setting.addButton((button) =>
+                button
+                  .setButtonText('Generate')
+                  .onClick(async () => {
+                    button.setDisabled(true);
+                    try {
+                      await generateWorkTemplate(this.plugin);
+                    } finally {
+                      button.setDisabled(false);
+                    }
+                  }),
+              );
+              setting.addExtraButton((button) =>
+                button
+                  .setIcon('square-arrow-out-up-right')
+                  .setTooltip('Open work.md in a tab')
+                  .onClick(async () => {
+                    if (await openWorkTemplate(this.plugin)) (this.app as any).setting.close();
+                  }),
+              );
+            },
+          },
+        ]
+      },
       { 
         type: 'group', 
         heading: 'Export Resource Templates', 
@@ -410,6 +445,14 @@ export class MemPalSettingsTab extends PluginSettingTab {
             },
           },
           {
+            name: 'Combine Templates',
+            desc: 'Also write combined.csv with one row per exported template. Columns are the union of all properties, each listed once.',
+            control: {
+              type: 'toggle',
+              key: 'ertCombineTemplates'
+            },
+          },
+          {
             name: 'Optional: Only Export These Templates',
             desc: 'Comma-separated lowercase template filenames to export. If empty, all files in the templates folder will be exported.',
             control: {
@@ -425,7 +468,12 @@ export class MemPalSettingsTab extends PluginSettingTab {
               setting.addButton((button) => 
                   button.setButtonText("Export")
                         .onClick(async () => {
-                          new Notice('Exporting resource templates (not!)');
+                          button.setDisabled(true);
+                          try {
+                            await exportResourceTemplates(this.plugin);
+                          } finally {
+                            button.setDisabled(false);
+                          }
                         })
               );
             }

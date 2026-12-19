@@ -683,3 +683,69 @@ export function slugifyHeading(text: string): string {
 export function rewriteAssetUrls(html: string, toUrl: (assetPath: string) => string): string {
   return html.replace(/(?<=["'(=\s`])asset\/[^"'()\s<>`$]+\.\w+/g, toUrl);
 }
+
+/** Removes Templater/Liquid tags, empty wikilinks, empty parentheses, and empty list markers. */
+export function sanitizeTemplateMarkup(raw: string): string {
+  let cleaned = raw
+    .replace(/<%[\s\S]*?%>/g, "")
+    .replace(/{{[\s\S]*?}}/g, "")
+    .replace(/{%[\s\S]*?%}/g, "");
+
+  cleaned = cleaned.replace(/\[\[\s*\]\]/g, "");
+  cleaned = cleaned.replace(/\(\s*\)/g, "");
+  cleaned = cleaned.replace(/^\s*-\s*$/gm, "");
+  cleaned = cleaned.replace(/^\s*-\s*"\[\[[\p{Emoji}]?\s*\]\]"\s*$/gmu, "");
+
+  return cleaned;
+}
+
+/** [[Page]] -> Page, [[Page|Alias]] -> Alias */
+export function stripWikilinks(s: string): string {
+  return s.replace(/\[\[([^\]]+)\]\]/g, (_, inside: string) => {
+    const i = inside.indexOf("|");
+    return i >= 0 ? inside.slice(i + 1) : inside;
+  });
+}
+
+/** Parses frontmatter lines into an ordered key -> values map. */
+export function parseYamlFields(
+  yamlLines: string[],
+  strip: boolean
+): Map<string, string[]> {
+  const valueMap = new Map<string, string[]>();
+  let currentKey = '';
+
+  for (let i = 0; i < yamlLines.length; i++) {
+    const line = yamlLines[i] ?? '';
+    const idx = line.indexOf(":");
+    const isProp = idx > 0 && /^[A-Za-z0-9_-]+\s*:/.test(line);
+
+    if (isProp) {
+      const key = line.slice(0, idx).trim();
+      const rawVal = line.slice(idx + 1).trim();
+      currentKey = key;
+      if (!valueMap.has(key)) valueMap.set(key, []);
+
+      if (/^\|[>\-+]?$/i.test(rawVal)) {
+        while (i + 1 < yamlLines.length && /^\s/.test(yamlLines[i + 1] ?? '')) i++;
+        continue;
+      }
+
+      if (rawVal) {
+        const val = strip ? stripWikilinks(rawVal) : rawVal;
+        valueMap.get(key)?.push(val);
+      }
+      continue;
+    }
+
+    if (currentKey && /^\s*-\s/.test(line)) {
+      const item = line.replace(/^\s*-\s*/, '').trim();
+      if (item) valueMap.get(currentKey)?.push(strip ? stripWikilinks(item) : item);
+      continue;
+    }
+
+    currentKey = '';
+  }
+
+  return valueMap;
+}

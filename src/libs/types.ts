@@ -24,6 +24,7 @@ export interface MemPalSettings {
   ertDestFolder: string;
   ertStripBrackets: boolean;
   ertExportCustomTemplates: string;
+  ertCombineTemplates: boolean;
   orphanNoteProperty: string;
   orphanNoteKeyword: string;
   reorderCustomTemplates: string;

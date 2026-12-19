@@ -572,7 +572,7 @@ export const LEAF_SCOPE_CLASS = 'mempal-leaf-body';
  */
 export function absolutizeCssUrls(css: string, baseDir = 'asset/css'): string {
   return css.replace(/url\(\s*(["']?)([^"')]+)\1\s*\)/g, (m, q: string, u: string) =>
-    /^([a-z][a-z0-9+.-]*:|\/|#)/i.test(u) ? m : `url(${q}${path.posix.join(baseDir, u)}${q})`);
+    /^([a-z][a-z0-9+.-]*:|\/|#|%23)/i.test(u) ? m : `url(${q}${path.posix.join(baseDir, u)}${q})`);
 }
 
 /**

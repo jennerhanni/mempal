@@ -11,7 +11,8 @@ import {
 	Editor,
 	MarkdownView,
 	type MarkdownFileInfo,
-  Notice
+  Notice,
+  WorkspaceLeaf
 } from 'obsidian';
 
 import { openSettings } from './settings.js';
@@ -20,6 +21,7 @@ import { ViewPickerModal } from '../modals/view-picker.js';
 import { getDFilesFromQuery } from './search.js';
 import { buildSite } from './sites.js';
 import { hexIdArray } from './utils.js';
+import { MemPalHtmlLeaf } from '../leafs/mempal-html-leaf.js';
 
 /**
  * Registers all MemPal commands with the Obsidian command palette.
@@ -94,7 +96,23 @@ export function registerCommands(plugin: any) {
     },
   });
 
-  
+  plugin.addCommand({
+    id: 'refresh-html-note-view',
+    name: 'Refresh HTML Note View',
+    callback: () => {
+      const { workspace } = plugin.app;
+      const views: MemPalHtmlLeaf[] = [];
+      workspace.iterateAllLeaves((l: WorkspaceLeaf) => {
+        if (l.view instanceof MemPalHtmlLeaf) views.push(l.view);
+      });
+
+      // prefer the most recently active leaf
+      const recent = workspace.getMostRecentLeaf()?.view;
+      const view = recent instanceof MemPalHtmlLeaf ? recent : views[0];
+      void view?.refresh();
+    },
+  });
+
   plugin.addCommand({
     id: 'random-hex-string',
     name: 'Get Random Hex String',

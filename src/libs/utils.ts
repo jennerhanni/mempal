@@ -740,6 +740,15 @@ export function getDestMap(site: DFile, files: DFile[]): Map<string, string> {
   return out;
 }
 
+/** Finds the site's entryFile among the files that publish to it, matched the same way getDestMap picks `index`. */
+export function getEntryFile(site: DFile, files: DFile[]): DFile | undefined {
+  const entries: string[] = [];
+  flatten(site.fm.entryFile, entries);
+  const entryName = entries[0] ? linkForm(entries[0]) : '';
+  if (!entryName) return undefined;
+  return files.find((f) => normalize(f.basename) === entryName);
+}
+
 /** Turns heading text into a URL fragment: lowercase, punctuation dropped, spaces to hyphens. */
 export function slugifyHeading(text: string): string {
   return normalize(text).replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s+/g, '-');

@@ -21,6 +21,7 @@ import {
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
+import { getEntryFile } from './utils.js';
 
 import { 
   absolutizeCssUrls,
@@ -148,6 +149,7 @@ export function buildRenderData(
   return {
     site,
     page,
+    entryFile: getEntryFile(site, files),
     fm: page.fm,
     body: page.body,
     files,

@@ -159,10 +159,6 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
     await loadBody(app, f);
 
-    const raw = await app.vault.cachedRead(f.tFile);
-    const info = getFrontMatterInfo(raw);
-    f.body = raw.slice(info.contentStart);
-
     const destFilename = destMap.get(f.path);
     if (!destFilename) {
       failed.push(f.path);

@@ -13,11 +13,19 @@ import path from 'path';
 
 import { App, Component, getFrontMatterInfo, Notice, TFile } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
-import { buildRenderData, getSiteFiles, makeBuildMediaUrl, makeHelpers, makeMarkdown, } from './render.js';
+import { 
+  buildRenderData, 
+  getSiteFiles, 
+  loadBody,
+  makeBuildMediaUrl, 
+  makeHelpers, 
+  makeMarkdown, 
+} from './render.js';
 
 import { 
   emptyFolder, 
   getDestMap, 
+  getEntryFile,
   getFontFamilies,
   getGlobalFolder,
   getVaultRoot, 
@@ -143,8 +151,13 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   let written = 0;
   const failed: string[] = [];
 
+  const entry = getEntryFile(d, files);
+  if (entry) await loadBody(app, entry);
+
   for (const f of files) {
     if (!f.tFile) continue;
+
+    await loadBody(app, f);
 
     const raw = await app.vault.cachedRead(f.tFile);
     const info = getFrontMatterInfo(raw);

@@ -72,6 +72,12 @@ export function makeBuildMediaUrl(settings: MemPalSettings, registry: Map<string
   };
 }
 
+/** Loads one file's body (everything after the frontmatter) onto its DFile. */
+export async function loadBody(app: App, f: DFile): Promise<void> {
+  if (!f.tFile) return;
+  const raw = await app.vault.cachedRead(f.tFile);
+  f.body = raw.slice(getFrontMatterInfo(raw).contentStart);
+}
 
 /**
  * Creates the media() template helper for one page. It turns a property value holding wikilinks,

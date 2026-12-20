@@ -15,6 +15,7 @@ import { DFile, HistoryEntry } from '../libs/types.js';
 import { 
   findFileByBasename, 
   getDestMap, 
+  getEntryFile,
   hasLink, 
   LEAF_SCOPE_CLASS,
   resolveAssetVaultPath,
@@ -24,7 +25,7 @@ import {
 } from '../libs/utils.js';
 
 import { History } from '../libs/history.js';
-import { buildRenderData, getSiteFiles, makeMarkdown } from '../libs/render.js';
+import { buildRenderData, getSiteFiles, loadBody, makeMarkdown } from '../libs/render.js';
 import { buildViewHeader } from './view-header.js';
 
 import MemPal from "../main.js";
@@ -254,6 +255,10 @@ export class MemPalHtmlLeaf extends ItemView {
 
     try {
       const files = getSiteFiles(this.site);
+      
+      const entry = getEntryFile(this.site, files);
+      if (entry) await loadBody(this.app, entry);
+
       const destMap = getDestMap(this.site, files);
       if (!this.site.body && this.site.tFile) this.site.body = await vault.cachedRead(this.site.tFile);
 

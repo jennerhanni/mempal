@@ -92,3 +92,8 @@ body.mempal-hide-other-ribbon .side-dock-actions .side-dock-ribbon-action:not(.m
   height: auto;
   overflow-y: auto;
 }
+
+/** hide the external link space **/
+.cm-formatting.cm-formatting-link-string.cm-string.cm-url.external-link {
+  display: none;
+}

@@ -740,6 +740,14 @@ export function getDestMap(site: DFile, files: DFile[]): Map<string, string> {
   return out;
 }
 
+/** Creates the link() template helper: a plain URL in the build, a view-switching anchor in the leaf. */
+export function makeLink(mode: 'leaf' | 'build') {
+  return (label: string, url: string, notePath: string, view: string): string =>
+    mode === 'build'
+      ? `<a href="${url}">${label}</a>`
+      : `<a href="#" data-path="${notePath}" data-newview="${view}">${label}</a>`;
+}
+
 /** Finds the site's entryFile among the files that publish to it, matched the same way getDestMap picks `index`. */
 export function getEntryFile(site: DFile, files: DFile[]): DFile | undefined {
   const entries: string[] = [];

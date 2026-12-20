@@ -21,7 +21,7 @@ import {
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery } from './search.js';
-import { getEntryFile } from './utils.js';
+import { getEntryFile, makeLink } from './utils.js';
 
 import { 
   absolutizeCssUrls,
@@ -177,6 +177,7 @@ export function buildRenderData(
       ...helpers, 
       md, 
       css: makeCss(app, settings, site, mode),
+      link: makeLink(mode),
       href: (f: DFile) => (destMap.has(f.path) ? `${destMap.get(f.path)}.html` : ''),
       fonts: makeFonts(app, settings, site, mode),
       media: makeMedia(app, page, mediaUrl),

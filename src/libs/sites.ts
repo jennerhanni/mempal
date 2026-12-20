@@ -22,6 +22,7 @@ import {
   getGlobalFolder,
   getVaultRoot, 
   getViewPaths,
+  initSiteFolder,
   GLOBAL_ASSET_DIRS,
   isUnsafeFolder, 
   linkFile,
@@ -60,6 +61,17 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     new Notice(`Build aborted: refusing to empty unsafe staging folder ${resolvedStaging}`);
     return;
   }
+
+  // 2b. create the site's server folders from starterSite if they don't exist yet
+  const publicFolder = String(d.fm.publicFolder ?? '').trim();
+  if (!fs.existsSync(resolvedStaging) || (publicFolder && !fs.existsSync(publicFolder))) {
+    await initSiteFolder(app, d, settings);
+    if (!fs.existsSync(resolvedStaging)) {
+      new Notice(`Build aborted: could not create site folders for ${d.basename}.`);
+      return;
+    }
+  }
+
   await emptyFolder(resolvedStaging);
 
   // 3. copy the view's assets into staging, so asset/... URLs resolve

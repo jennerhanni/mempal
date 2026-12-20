@@ -348,6 +348,78 @@ export function registerFolderLinkOpener(plugin: Plugin) {
   );
 }
 
+/*******************/
+/** Site Creation **/
+/*******************/
+
+/* Sets directories to 2775 (setgid, so new files inherit the group) and files to 664,
+ * keeping any executable bit as 775. Symlinks are skipped.
+ */
+async function chmodSiteRecursive(target: string): Promise<void> {
+  const stat = await fs.promises.lstat(target);
+  if (stat.isSymbolicLink()) return;
+  if (stat.isDirectory()) {
+    await fs.promises.chmod(target, 0o2775);
+    for (const entry of await fs.promises.readdir(target)) {
+      await chmodSiteRecursive(path.join(target, entry));
+    }
+  } else {
+    await fs.promises.chmod(target, stat.mode & 0o111 ? 0o775 : 0o664);
+  }
+}
+
+
+/* Creates the site's server folders (e.g. /var/www/<slug>/{public_html,logs,staging}) by copying
+ * the global starterSite scaffold into them. The site root is the parent of the site note's
+ * stagingFolder and publicFolder properties. Existing files are left untouched.
+ */
+export async function initSiteFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
+  const staging = String(d.fm.stagingFolder ?? '').trim();
+  const pub = String(d.fm.publicFolder ?? '').trim();
+  if (!path.isAbsolute(staging) || !path.isAbsolute(pub)) {
+    new Notice(`Cannot init ${d.basename}: stagingFolder and publicFolder must be absolute paths.`);
+    return;
+  }
+
+  const siteRoot = path.resolve(path.dirname(staging));
+  if (siteRoot !== path.resolve(path.dirname(pub))) {
+    new Notice(`Cannot init ${d.basename}: stagingFolder and publicFolder must share the same parent folder.`);
+    return;
+  }
+  if (isUnsafeFolder(siteRoot, getVaultRoot(app))) {
+    new Notice(`Cannot init ${d.basename}: refusing unsafe site folder ${siteRoot}`);
+    return;
+  }
+
+  const source = path.join(getGlobalFolder(app, settings), 'starterSite');
+  if (!fs.existsSync(source)) {
+    new Notice(`Cannot init ${d.basename}: starterSite folder not found at ${source}`);
+    return;
+  }
+
+  const existed = fs.existsSync(siteRoot);
+  try {
+    await fs.promises.cp(source, siteRoot, { recursive: true, force: false, errorOnExist: false });
+    // make sure the two folders the build needs exist even if the scaffold lacks them
+    await fs.promises.mkdir(staging, { recursive: true });
+    await fs.promises.mkdir(pub, { recursive: true });
+  } catch (err) {
+    console.error(`MemPal: failed to create ${siteRoot}`, err);
+    new Notice(`Failed to create ${siteRoot} (see console). Check that you can write to ${path.dirname(siteRoot)}.`);
+    return;
+  }
+
+  // the group change only works if the user belongs to www-data
+  try {
+    await chgrpRecursive(siteRoot, 'www-data');
+    await chmodSiteRecursive(siteRoot);
+    new Notice(existed ? `Filled in missing site folders for ${d.basename}.` : `Created site folders for ${d.basename}.`);
+  } catch (err) {
+    console.error(`MemPal: created ${siteRoot} but could not set group/permissions`, err);
+    new Notice(`Created ${siteRoot}, but setting www-data group and permissions failed (see console).`);
+  }
+}
+
 /**********/
 /* Dates **/
 /**********/

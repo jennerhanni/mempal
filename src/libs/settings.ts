@@ -548,7 +548,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
             },
           },
           {
-            name: 'Create New Template',
+            name: 'Create New Template File',
             render: (setting) => {
               setting.addButton((button) => 
                   button.setButtonText("Create Template")
@@ -779,13 +779,17 @@ export class MemPalSettingsTab extends PluginSettingTab {
               placeholder: 'Zotero'
             },
           },
+          {
+            name: 'Create a Site in two steps. First, create a new Site note using the Templater "all" script. Then, refresh MemPal Settings and find the new site in Manage Sites below.',
+          }
         ]
       },
       {
         type: 'list',
         heading: 'Manage Sites',
         emptyState: 'No sites yet.',
-        items: getDFilesFromQuery('all-views').map((d) => {
+        items: 
+          getDFilesFromQuery('all-views').map((d) => {
           const slug = String(d.fm['slug'] ?? d.basename);
           const title = String(d.fm['title'] ?? '');
           return {
@@ -820,7 +824,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
               }
             },
           };
-        }),
+        })
       }
     ];
   }

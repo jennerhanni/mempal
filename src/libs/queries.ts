@@ -13,6 +13,26 @@
 import type { QueryDef, Operator, QueryArgs, QueryEntry } from './types.js';
 
 export const QUERIES_LIBRARY: Record<string, QueryEntry> = {
+  'views-sites': {
+    where: {
+      op: 'and',
+      children: [
+        { property: 'class', op: 'is', value: '🎓 View' },
+        { property: 'classType', op: 'is', value: '🔑 Site' },
+      ],
+    },
+    sort: { key: 'title', direction: 'asc' },
+  },
+  'views-pandoc': {
+    where: {
+      op: 'and',
+      children: [
+        { property: 'class', op: 'is', value: '🎓 View' },
+        { property: 'classType', op: 'is', value: '🔑 Pandoc' },
+      ],
+    },
+    sort: { key: 'title', direction: 'asc' },
+  },
   'all-views': matchQuery('class', 'is', '🎓 View'),
   'property-match': ({ property = '', op = 'is', value = '' }) =>
     matchQuery(property, op, value),

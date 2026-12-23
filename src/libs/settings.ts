@@ -103,7 +103,51 @@ export async function saveSettings(plugin: MemPal) {
   await plugin.saveData(plugin.settings);
 }
 
-/******************************************/
+/*******************************************/
+/** Actions and icons for the Pandoc list. */
+/*******************************************/
+
+const PANDOC_ACTIONS: SiteAction[] = [
+  { 
+    step: 1,
+    icon: 'plus-square', 
+    tooltip: 'Init View and Project Folders', 
+    run: initViewFolder
+  },
+  { 
+    step: 2,
+    icon: 'square-arrow-out-up-right', 
+    tooltip: 'Open Markdown file in Obsidian', 
+    run: openMdFile ,
+    closeSettings: true
+  },
+  { 
+    step: 3,
+    icon: 'folder-open', 
+    tooltip: 'Open Project Folder in System Explorer', 
+    run: openProjectFolder
+  },
+  { 
+    step: 4,
+    icon: 'folder-open', 
+    tooltip: 'Open View Folder in System Explorer', 
+    run: openViewFolder
+  },
+  { 
+    step: 6,
+    icon: 'hammer', 
+    tooltip: 'Build the project into the staging folder', 
+    run: buildPandoc
+  },
+  { 
+    step: 7,
+    icon: 'sticky-note', 
+    tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
+    run: openBuiltPandoc
+  },
+]
+
+  /******************************************/
 /** Actions and icons for the Sites list. */
 /******************************************/
 
@@ -789,7 +833,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
         heading: 'Manage Sites',
         emptyState: 'No sites yet.',
         items: 
-          getDFilesFromQuery('all-views').map((d) => {
+          getDFilesFromQuery('views-sites').map((d) => {
           const slug = String(d.fm['slug'] ?? d.basename);
           const title = String(d.fm['title'] ?? '');
           return {
@@ -801,7 +845,49 @@ export class MemPalSettingsTab extends PluginSettingTab {
                 setting.addExtraButton((btn) => {
                   btn.setIcon(action.icon)
                     .setTooltip(action.tooltip)
-                    .onClick(async () => {
+                    .onClick(async () => {  
+                      // ask first for destructive actions
+                      if (action.danger) {
+                        const ok = await confirmAction(
+                          this.app,
+                          action.tooltip,
+                          `Run this action for ${slug}? The public folder's contents will be replaced.`,
+                          'Deploy',
+                        );
+                        if (!ok) return;
+                      }
+                      // run the action
+                      await action.run(this.app, d, this.plugin.settings, this.plugin);
+
+                      // close the settings window for actions that open a note
+                      if (action.closeSettings) (this.app as any).setting.close();
+                    });
+                  // red icon for destructive actions
+                  if (action.danger) btn.extraSettingsEl.addClass('mempal-danger');
+                });
+              }
+            },
+          };
+        })
+      },
+      {
+        type: 'list',
+        heading: 'Manage Pandoc Projects',
+        emptyState: 'No pandoc projects yet.',
+        items: 
+          getDFilesFromQuery('views-pandoc').map((d) => {
+          const slug = String(d.fm['slug'] ?? d.basename);
+          const title = String(d.fm['title'] ?? '');
+          return {
+            name: slug,
+            searchable: true,
+            render: (setting: Setting) => {
+              setting.setName(slug).setDesc(title);
+              for (const action of PANDOC_ACTIONS) {
+                setting.addExtraButton((btn) => {
+                  btn.setIcon(action.icon)
+                    .setTooltip(action.tooltip)
+                    .onClick(async () => {  
                       // ask first for destructive actions
                       if (action.danger) {
                         const ok = await confirmAction(

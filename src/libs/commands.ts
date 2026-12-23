@@ -22,6 +22,7 @@ import { getDFilesFromQuery } from './search.js';
 import { buildSite } from './sites.js';
 import { hexIdArray } from './utils.js';
 import { MemPalHtmlLeaf } from '../leafs/mempal-html-leaf.js';
+import { spikePdf } from './pdf-spike.js';
 
 /**
  * Registers all MemPal commands with the Obsidian command palette.
@@ -112,6 +113,10 @@ export function registerCommands(plugin: any) {
       void view?.refresh();
     },
   });
+
+  plugin.addCommand({ 
+    id: 'pdf-spike', 
+    name: 'PDF spike (temporary)', callback: () => spikePdf() });
 
   plugin.addCommand({
     id: 'random-hex-string',

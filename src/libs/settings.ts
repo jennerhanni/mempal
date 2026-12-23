@@ -844,7 +844,7 @@ export class MemPalSettingsTab extends PluginSettingTab {
         type: 'list',
         heading: 'Manage Pandoc Projects',
         emptyState: 'No pandoc projects yet.',
-        items: this.viewRows('views-sites', SITE_ACTIONS)        
+        items: this.viewRows('views-jobs', JOB_ACTIONS)        
       }
     ];
   }

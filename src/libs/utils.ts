@@ -150,13 +150,14 @@ export function getViewPaths(app: App, settings: MemPalSettings, site: DFile) {
 export function resolveLayoutPath(
   app: App,
   settings: MemPalSettings,
+  fileName = 'layout.ejs',
 ): { layoutPath: string; error: null } | { layoutPath: null; error: string } {
   const base = getGlobalFolder(app, settings);
   if (!base) return { layoutPath: null, error: 'globalTemplateFolder is not set.' };
-  const layoutPath = path.join(base, 'ejs', 'layout.ejs');
-  
+  const layoutPath = path.join(base, 'ejs', fileName);
+
   if (!fs.existsSync(layoutPath)) {
-    return { layoutPath: null, error: `layout not found at ${layoutPath}` };
+    return { layoutPath: null, error: `${fileName} not found at ${layoutPath}` };
   }
   return { layoutPath, error: null };
 }

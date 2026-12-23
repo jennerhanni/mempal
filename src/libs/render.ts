@@ -20,8 +20,8 @@ import {
 
 import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
-import { getDFilesFromQuery } from './search.js';
-import { getEntryFile, makeLink } from './utils.js';
+import { getDFilesFromQuery, getDFileFromBasename } from './search.js';
+import { flatten, getEntryFile, makeLink } from './utils.js';
 
 import { 
   absolutizeCssUrls,
@@ -55,6 +55,28 @@ export function getSiteFiles(site: DFile): DFile[] {
     property: 'publishTo', op: 'contains', value: site.basename,
   });
   return q ? getDFilesFromQuery(q) : [];
+}
+
+/** The files in a job's `contains` list, in print order, with bodies loaded. Unresolved entries are skipped. */
+export async function getJobFiles(app: App, job: DFile): Promise<DFile[]> {
+  const names: string[] = [];
+  flatten(job.fm.contains, names);
+  const out: DFile[] = [];
+  for (const name of names) {
+    const f = getDFileFromBasename(name);
+    if (!f) {
+      console.warn(`MemPal: ${job.basename}: contains "${name}" not found`);
+      continue;
+    }
+    await loadBody(app, f);
+    out.push(f);
+  }
+  return out;
+}
+
+/** Maps each chapter's path to its anchor id in the combined document: ch-1, ch-2, ... */
+export function getJobDestMap(files: DFile[]): Map<string, string> {
+  return new Map(files.map((f, i) => [f.path, `ch-${i + 1}`]));
 }
 
 /**
@@ -150,6 +172,7 @@ export function buildRenderData(
   mode: 'leaf' | 'build',
   mediaUrl: (f: TFile) => string,
   helpers = makeHelpers(app, settings, site),
+  combined = false
 ) {
   const paths = getViewPaths(app, settings, site);
   return {
@@ -178,7 +201,12 @@ export function buildRenderData(
       md, 
       css: makeCss(app, settings, site, mode),
       link: makeLink(mode),
-      href: (f: DFile) => (destMap.has(f.path) ? `${destMap.get(f.path)}.html` : ''),
+            href: (f: DFile) => {
+        const dest = destMap.get(f.path);
+        if (!dest) return '';
+        return combined ? `#${dest}` : `${dest}.html`;
+      },
+      anchor: (f: DFile) => destMap.get(f.path) ?? '',
       fonts: makeFonts(app, settings, site, mode),
       media: makeMedia(app, page, mediaUrl),
       label: (v: unknown): string | string[] => {
@@ -205,7 +233,7 @@ export function renderEmbed(text: string): string {
  * Create one per page so heading ids stay unique across calls.
  */
 export function makeMarkdown(ctx: MdContext) {
-  const { app, component, mode, page, destMap, imageUrl, stripEmojis } = ctx;
+  const { app, component, mode, page, destMap, imageUrl, stripEmojis, combined } = ctx;
   const usedIds = new Set<string>();
 
   return async function md(src: string | DFile, sourcePath = page.path): Promise<string> {
@@ -239,7 +267,10 @@ export function makeMarkdown(ctx: MdContext) {
 
       if (link && !dest) { a.replaceWith(...Array.from(a.childNodes)); return; }
       if (mode === 'leaf') return;
-      a.setAttribute('href', link ? `${dest}.html${slug}` : slug);
+      const href = combined
+        ? (slug || (link ? `#${dest}` : ''))
+        : (link ? `${dest}.html${slug}` : slug);
+      a.setAttribute('href', href);
       a.removeAttribute('data-href');
       a.removeAttribute('target');
     });

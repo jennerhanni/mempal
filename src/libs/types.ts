@@ -140,4 +140,6 @@ export interface MdContext {
   imageUrl: (f: TFile) => string | Promise<string>;
   /** Strip emoji from the text of links and headings. */
   stripEmojis?: boolean;
+  /** Render all pages into one document: internal links become #anchors instead of <name>.html. */
+  combined?: boolean;
 }

@@ -11,7 +11,7 @@ import ejs from 'ejs';
 import fs from 'fs';
 import path from 'path';
 
-import { App, Component, getFrontMatterInfo, Notice, TFile } from 'obsidian';
+import { App, Component, Notice } from 'obsidian';
 import type { DFile, MemPalSettings } from './types.js';
 import { 
   buildRenderData, 
@@ -26,18 +26,18 @@ import {
   emptyFolder, 
   getDestMap, 
   getEntryFile,
-  getFontFamilies,
-  getGlobalFolder,
-  getVaultRoot, 
-  getViewPaths,
+  getVaultRoot,
   initSiteFolder,
-  GLOBAL_ASSET_DIRS,
-  isUnsafeFolder, 
-  linkFile,
-  resolveLayoutPath,
-  safeDecode, 
-  zoteroAssetVaultPath
+  isUnsafeFolder,
+  resolveLayoutPath
 } from './utils.js';
+
+import { 
+  copyViewAssets, 
+  linkMedia, 
+  makeAssetScanner, 
+  warnMissingFonts 
+} from './build-common.js';
 
 /** Build the site by running all publishTo files through layout.ejs into the staging folder. */
 export async function buildSite(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
@@ -82,36 +82,8 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
   await emptyFolder(resolvedStaging);
 
-  // 3. copy the view's assets into staging, so asset/... URLs resolve
-  const { asset } = getViewPaths(app, settings, d);
-  const destAsset = path.join(resolvedStaging, 'asset');
-
-  if (fs.existsSync(asset)) {
-    try {
-      await fs.promises.cp(asset, destAsset, { recursive: true });
-    } catch (err) {
-      console.error('MemPal: failed to copy assets', err);
-      new Notice('Build warning: assets failed to copy (see console).');
-    }
-  } else {
-    console.warn(`MemPal: no asset folder at ${asset}`);
-  }
-
-  // 3b. global css is linked as asset/css/..., and each includeFonts family folder is copied whole
-  const families = getFontFamilies(app, settings, d);
-  const globalFolder = getGlobalFolder(app, settings);
-
-  for (const dir of GLOBAL_ASSET_DIRS) {
-    const src = path.join(globalFolder, dir);
-    if (!fs.existsSync(src)) continue;
-    await fs.promises.cp(src, path.join(destAsset, dir), { recursive: true, force: false, errorOnExist: false });
-  }
-
-  for (const family of families) {
-    await fs.promises.cp(
-      path.join(globalFolder, 'fonts', family), path.join(destAsset, 'fonts', family),
-      { recursive: true, force: false, errorOnExist: false });
-  }
+  // 3. copy the view's assets, global css and fonts into staging, so asset/... URLs resolve
+  const destAsset = await copyViewAssets(app, settings, d, resolvedStaging);
 
   // 4. create the helpers, and map every file to its destination name
   const helpers = makeHelpers(app, settings, d);
@@ -131,21 +103,8 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   const registry = new Map<string, string>();
   const mediaUrl = makeBuildMediaUrl(settings, registry);
 
-  // 5b. Records every fonts/<Family>/ folder a page or stylesheet refers to. 
-  const usedFonts = new Set<string>();
-  const scanFonts = (text: string) => {
-    for (const m of text.matchAll(/fonts\/([^/"')\s]+)\//g)) {
-      if (m[1]) usedFonts.add(m[1]);
-    }
-  };
-
-  // 5c. Registers every literal asset/zotero/... URL a page or stylesheet contains.
-  const scanZotero = (text: string) => {
-    for (const m of text.matchAll(/asset\/zotero\/[^"')\s?#]+/g)) {
-      const vaultPath = zoteroAssetVaultPath(settings, m[0]);
-      if (vaultPath && !registry.has(m[0])) registry.set(m[0], vaultPath);
-    }
-  };
+  // 5b. records the fonts and Zotero files that pages and stylesheets refer to
+  const scanner = makeAssetScanner(settings, registry);
 
   // 6. render each file through layout.ejs
   let written = 0;
@@ -174,8 +133,8 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
         buildRenderData(app, settings, d, f, files, destMap, md, 'build', mediaUrl, helpers),
         { async: true },
       );
-      scanFonts(html);
-      scanZotero(html);
+      scanner.scanFonts(html);
+      scanner.scanZotero(html);
       await fs.promises.writeFile(
         path.join(resolvedStaging, `${destFilename}.html`), html, 'utf8');
       written++;
@@ -187,42 +146,10 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   comp.unload();
 
   // 7. warn about fonts the pages or css use that were not copied into staging
-  const cssDir = path.join(destAsset, 'css');
-  if (fs.existsSync(cssDir)) {
-    for (const n of fs.readdirSync(cssDir).filter((f) => f.endsWith('.css'))) {
-      const css = fs.readFileSync(path.join(cssDir, n), 'utf8');
-      scanFonts(css);
-      scanZotero(css);
-    }
-  }
-  const missingFonts = [...usedFonts].filter((f) => !fs.existsSync(path.join(destAsset, 'fonts', f)));
-  if (missingFonts.length) {
-    console.warn(`MemPal: fonts referenced but not copied: ${missingFonts.join(', ')}`);
-    new Notice(`Build warning: fonts used but not in includeFonts: ${missingFonts.join(', ')}`);
-  }
+  warnMissingFonts(destAsset, scanner);
 
-  // 8. link every registered media file into staging (the view's own copy wins)
-  const missingMedia: string[] = [];
-  for (const [url, vaultPath] of registry) {
-    const dest = path.resolve(resolvedStaging, safeDecode(url));
-    const src = path.resolve(vaultRoot, vaultPath);
-    if (!dest.startsWith(resolvedStaging + path.sep) || !src.startsWith(vaultRoot + path.sep)) {
-      console.warn(`MemPal: skipping unsafe media path ${url}`);
-      continue;
-    }
-    if (fs.existsSync(dest)) continue;
-    if (!fs.existsSync(src)) { missingMedia.push(vaultPath); continue; }
-    try {
-      await linkFile(await fs.promises.realpath(src), dest);
-    } catch (err) {
-      console.error(`MemPal: failed to link ${vaultPath}`, err);
-      missingMedia.push(vaultPath);
-    }
-  }
-  if (missingMedia.length) {
-    console.warn(`MemPal: media not linked: ${missingMedia.join(', ')}`);
-    new Notice(`Build warning: ${missingMedia.length} media file(s) not linked (see console).`);
-  }
+  // 8. link every registered media file into staging
+  await linkMedia(app, registry, resolvedStaging);
 
   new Notice(
     `Built ${written} page(s) to ${resolvedStaging}` +

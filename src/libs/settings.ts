@@ -28,11 +28,13 @@ import { emptyFolder,
          openPathInNativeApp, 
          openUrlInBrowser, 
          initViewFolder,
-         chgrpRecursive } from './utils.js';
+         chgrpRecursive,
+         openPdfFolder,
+         openEpubFolder } from './utils.js';
 
 import { FileSuggest } from '../libs/file-suggest.js';
 import { getDFilesFromQuery } from './search.js';
-import { DFile, MemPalSettings, RibbonItem, SiteAction } from './types.js';
+import { DFile, MemPalSettings, RibbonItem, ViewAction } from './types.js';
 import { buildSite } from './sites.js';
 import { confirmAction } from '../modals/confirm.js';
 import { reorderProperties } from './reorder.js';
@@ -107,51 +109,22 @@ export async function saveSettings(plugin: MemPal) {
 /** Actions and icons for the Pandoc list. */
 /*******************************************/
 
-const PANDOC_ACTIONS: SiteAction[] = [
-  { 
-    step: 1,
-    icon: 'plus-square', 
-    tooltip: 'Init View and Project Folders', 
-    run: initViewFolder
-  },
-  { 
-    step: 2,
-    icon: 'square-arrow-out-up-right', 
-    tooltip: 'Open Markdown file in Obsidian', 
-    run: openMdFile ,
-    closeSettings: true
-  },
-  { 
-    step: 3,
-    icon: 'folder-open', 
-    tooltip: 'Open Project Folder in System Explorer', 
-    run: openProjectFolder
-  },
-  { 
-    step: 4,
-    icon: 'folder-open', 
-    tooltip: 'Open View Folder in System Explorer', 
-    run: openViewFolder
-  },
-  { 
-    step: 6,
-    icon: 'hammer', 
-    tooltip: 'Build the project into the staging folder', 
-    run: openViewFolder
-  },
-  { 
-    step: 7,
-    icon: 'sticky-note', 
-    tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
-    run: openViewFolder
-  },
-]
+const JOB_ACTIONS: ViewAction[] = [
+  { step: 1, icon: 'plus-square', tooltip: 'Init View and Project Folders', run: initViewFolder },
+  { step: 2, icon: 'square-arrow-out-up-right', tooltip: 'Open Markdown file in Obsidian', run: openMdFile, closeSettings: true },
+  { step: 3, icon: 'folder-open', tooltip: 'Open Project Folder in System Explorer', run: openProjectFolder },
+  { step: 4, icon: 'folder-open', tooltip: 'Open View Folder in System Explorer', run: openViewFolder },
+  { step: 5, icon: 'file-text', tooltip: 'Build PDF', run: () => { new Notice('Build PDF (not yet!)'); } },
+  { step: 6, icon: 'printer', tooltip: 'Open PDF Folder in System Explorer', run: openPdfFolder },
+  { step: 7, icon: 'book-open', tooltip: 'Build EPUB', run: () => { new Notice('Build EPUB (not yet!)'); } },
+  { step: 8, icon: 'library', tooltip: 'Open EPUB Folder in System Explorer', run: openEpubFolder },
+];
 
   /******************************************/
 /** Actions and icons for the Sites list. */
 /******************************************/
 
-const SITE_ACTIONS: SiteAction[] = [
+const SITE_ACTIONS: ViewAction[] = [
   { 
     step: 1,
     icon: 'plus-square', 
@@ -381,7 +354,40 @@ export class MemPalSettingsTab extends PluginSettingTab {
         await save();
       }));
   }
-    
+
+  private viewRows(query: string, actions: ViewAction[]) {
+    return getDFilesFromQuery(query).map((d) => {
+      const slug = String(d.fm['slug'] ?? d.basename);
+      const title = String(d.fm['title'] ?? '');
+      return {
+        name: slug,
+        searchable: true,
+        render: (setting: Setting) => {
+          setting.setName(slug).setDesc(title);
+          for (const action of actions) {
+            setting.addExtraButton((btn) => {
+              btn.setIcon(action.icon)
+                .setTooltip(action.tooltip)
+                .onClick(async () => {
+                  if (action.danger) {
+                    const ok = await confirmAction(
+                      this.app,
+                      action.tooltip,
+                      `Run this action for ${slug}? The public folder's contents will be replaced.`,
+                      'Deploy',
+                    );
+                    if (!ok) return;
+                  }
+                  await action.run(this.app, d, this.plugin.settings, this.plugin);
+                  if (action.closeSettings) (this.app as any).setting.close();
+                });
+              if (action.danger) btn.extraSettingsEl.addClass('mempal-danger');
+            });
+          }
+        },
+      };
+    });
+  }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
     return [
@@ -832,85 +838,13 @@ export class MemPalSettingsTab extends PluginSettingTab {
         type: 'list',
         heading: 'Manage Sites',
         emptyState: 'No sites yet.',
-        items: 
-          getDFilesFromQuery('views-sites').map((d) => {
-          const slug = String(d.fm['slug'] ?? d.basename);
-          const title = String(d.fm['title'] ?? '');
-          return {
-            name: slug,
-            searchable: true,
-            render: (setting: Setting) => {
-              setting.setName(slug).setDesc(title);
-              for (const action of SITE_ACTIONS) {
-                setting.addExtraButton((btn) => {
-                  btn.setIcon(action.icon)
-                    .setTooltip(action.tooltip)
-                    .onClick(async () => {  
-                      // ask first for destructive actions
-                      if (action.danger) {
-                        const ok = await confirmAction(
-                          this.app,
-                          action.tooltip,
-                          `Run this action for ${slug}? The public folder's contents will be replaced.`,
-                          'Deploy',
-                        );
-                        if (!ok) return;
-                      }
-                      // run the action
-                      await action.run(this.app, d, this.plugin.settings, this.plugin);
-
-                      // close the settings window for actions that open a note
-                      if (action.closeSettings) (this.app as any).setting.close();
-                    });
-                  // red icon for destructive actions
-                  if (action.danger) btn.extraSettingsEl.addClass('mempal-danger');
-                });
-              }
-            },
-          };
-        })
+        items: this.viewRows('views-sites', SITE_ACTIONS)
       },
       {
         type: 'list',
         heading: 'Manage Pandoc Projects',
         emptyState: 'No pandoc projects yet.',
-        items: 
-          getDFilesFromQuery('views-pandoc').map((d) => {
-          const slug = String(d.fm['slug'] ?? d.basename);
-          const title = String(d.fm['title'] ?? '');
-          return {
-            name: slug,
-            searchable: true,
-            render: (setting: Setting) => {
-              setting.setName(slug).setDesc(title);
-              for (const action of PANDOC_ACTIONS) {
-                setting.addExtraButton((btn) => {
-                  btn.setIcon(action.icon)
-                    .setTooltip(action.tooltip)
-                    .onClick(async () => {  
-                      // ask first for destructive actions
-                      if (action.danger) {
-                        const ok = await confirmAction(
-                          this.app,
-                          action.tooltip,
-                          `Run this action for ${slug}? The public folder's contents will be replaced.`,
-                          'Deploy',
-                        );
-                        if (!ok) return;
-                      }
-                      // run the action
-                      await action.run(this.app, d, this.plugin.settings, this.plugin);
-
-                      // close the settings window for actions that open a note
-                      if (action.closeSettings) (this.app as any).setting.close();
-                    });
-                  // red icon for destructive actions
-                  if (action.danger) btn.extraSettingsEl.addClass('mempal-danger');
-                });
-              }
-            },
-          };
-        })
+        items: this.viewRows('views-sites', SITE_ACTIONS)        
       }
     ];
   }

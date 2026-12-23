@@ -23,12 +23,12 @@ export const QUERIES_LIBRARY: Record<string, QueryEntry> = {
     },
     sort: { key: 'title', direction: 'asc' },
   },
-  'views-pandoc': {
+  'views-jobs': {
     where: {
       op: 'and',
       children: [
         { property: 'class', op: 'is', value: '🎓 View' },
-        { property: 'classType', op: 'is', value: '🔑 Pandoc' },
+        { property: 'classType', op: 'is', value: '🔑 Job' },
       ],
     },
     sort: { key: 'title', direction: 'asc' },

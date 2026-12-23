@@ -349,6 +349,20 @@ export function registerFolderLinkOpener(plugin: Plugin) {
 }
 
 /*******************/
+/** Job Creation  **/
+/*******************/
+
+export function openPdfFolder(app: App, d: DFile, settings: MemPalSettings): void {
+  openPathInNativeApp(getViewPaths(app, settings, d).pdf);
+  new Notice(`Open ${d.basename} PDF folder in System Explorer`);
+}
+
+export function openEpubFolder(app: App, d: DFile, settings: MemPalSettings): void {
+  openPathInNativeApp(getViewPaths(app, settings, d).epub);
+  new Notice(`Open ${d.basename} EPUB folder in System Explorer`);
+}
+
+/*******************/
 /** Site Creation **/
 /*******************/
 

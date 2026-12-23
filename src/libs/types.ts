@@ -116,7 +116,7 @@ export interface DFile {
 }
 
 /** A row action in settings: an icon button that receives the site's DFile when clicked. */
-export interface SiteAction {
+export interface ViewAction {
   step: number;
   icon: string;
   tooltip: string;

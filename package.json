@@ -30,7 +30,8 @@
     "docs": "npx typedoc src/main.ts"
   },
   "dependencies": {
-    "ejs": "^7.0.2"
+    "ejs": "^7.0.2",
+    "jszip": "^3.10.2"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

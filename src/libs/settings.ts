@@ -152,7 +152,7 @@ const JOB_ACTIONS: ViewAction[] = [
     step: 7, 
     icon: 'book-open', 
     tooltip: 'Build EPUB', 
-    run: () => { new Notice('Build EPUB (not yet!)'); } 
+    run: (app, d, settings) => buildJob(app, d, settings, 'epub')
   },
   {
     step: 8, 

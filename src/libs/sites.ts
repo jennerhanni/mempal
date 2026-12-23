@@ -27,7 +27,7 @@ import {
   getDestMap, 
   getEntryFile,
   getVaultRoot,
-  initSiteFolder,
+  initOutputFolder,
   isUnsafeFolder,
   resolveLayoutPath
 } from './utils.js';
@@ -70,10 +70,10 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
     return;
   }
 
-  // 2b. create the site's server folders from starterSite if they don't exist yet
+  // 2b. create the site's server folders from starterOutput if they don't exist yet
   const publicFolder = String(d.fm.publicFolder ?? '').trim();
   if (!fs.existsSync(resolvedStaging) || (publicFolder && !fs.existsSync(publicFolder))) {
-    await initSiteFolder(app, d, settings);
+    await initOutputFolder(app, d, settings);
     if (!fs.existsSync(resolvedStaging)) {
       new Notice(`Build aborted: could not create site folders for ${d.basename}.`);
       return;

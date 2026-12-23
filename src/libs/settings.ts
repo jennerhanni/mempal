@@ -27,11 +27,13 @@ import { emptyFolder,
          openMdFile, 
          openPathInNativeApp, 
          openUrlInBrowser, 
+         initViewAndOutput,
          initViewFolder,
          chgrpRecursive,
          openPdfFolder,
          openEpubFolder } from './utils.js';
 
+import { buildJob } from './jobs.js';
 import { FileSuggest } from '../libs/file-suggest.js';
 import { getDFilesFromQuery } from './search.js';
 import { DFile, MemPalSettings, RibbonItem, ViewAction } from './types.js';
@@ -110,14 +112,54 @@ export async function saveSettings(plugin: MemPal) {
 /*******************************************/
 
 const JOB_ACTIONS: ViewAction[] = [
-  { step: 1, icon: 'plus-square', tooltip: 'Init View and Project Folders', run: initViewFolder },
-  { step: 2, icon: 'square-arrow-out-up-right', tooltip: 'Open Markdown file in Obsidian', run: openMdFile, closeSettings: true },
-  { step: 3, icon: 'folder-open', tooltip: 'Open Project Folder in System Explorer', run: openProjectFolder },
-  { step: 4, icon: 'folder-open', tooltip: 'Open View Folder in System Explorer', run: openViewFolder },
-  { step: 5, icon: 'file-text', tooltip: 'Build PDF', run: () => { new Notice('Build PDF (not yet!)'); } },
-  { step: 6, icon: 'printer', tooltip: 'Open PDF Folder in System Explorer', run: openPdfFolder },
-  { step: 7, icon: 'book-open', tooltip: 'Build EPUB', run: () => { new Notice('Build EPUB (not yet!)'); } },
-  { step: 8, icon: 'library', tooltip: 'Open EPUB Folder in System Explorer', run: openEpubFolder },
+  {
+    step: 1, 
+    icon: 'plus-square', 
+    tooltip: 'Init View and Output Folders', 
+    run: initViewAndOutput 
+  },
+  {
+    step: 2, 
+    icon: 'square-arrow-out-up-right', 
+    tooltip: 'Open Markdown file in Obsidian', 
+    run: openMdFile, closeSettings: true 
+  },
+  {
+    step: 3, 
+    icon: 'folder-open', 
+    tooltip: 'Open Project Folder in System Explorer', 
+    run: openProjectFolder 
+  },
+  {
+    step: 4, 
+    icon: 'folder-open', 
+    tooltip: 'Open View Folder in System Explorer', 
+    run: openViewFolder 
+  },
+  {
+    step: 5, 
+    icon: 'file-text', 
+    tooltip: 'Build PDF', 
+    run: (app, d, settings) => buildJob(app, d, settings, 'pdf')
+  },
+  {
+    step: 6, 
+    icon: 'printer', 
+    tooltip: 'Open PDF Folder in System Explorer', 
+    run: openPdfFolder 
+  },
+  {
+    step: 7, 
+    icon: 'book-open', 
+    tooltip: 'Build EPUB', 
+    run: () => { new Notice('Build EPUB (not yet!)'); } 
+  },
+  {
+    step: 8, 
+    icon: 'library', 
+    tooltip: 'Open EPUB Folder in System Explorer', 
+    run: openEpubFolder 
+  },
 ];
 
   /******************************************/
@@ -130,26 +172,30 @@ const SITE_ACTIONS: ViewAction[] = [
     icon: 'plus-square', 
     tooltip: 'Init View and Project Folders', 
     run: initViewFolder
-  },
+  
+    },
   { 
     step: 2,
     icon: 'square-arrow-out-up-right', 
     tooltip: 'Open Markdown file in Obsidian', 
     run: openMdFile ,
     closeSettings: true
-  },
+  
+    },
   { 
     step: 3,
     icon: 'folder-open', 
     tooltip: 'Open Project Folder in System Explorer', 
     run: openProjectFolder
-  },
+  
+    },
   { 
     step: 4,
     icon: 'folder-open', 
     tooltip: 'Open View Folder in System Explorer', 
     run: openViewFolder
-  },
+  
+    },
   {
     step: 5,
     icon: 'eye',
@@ -160,32 +206,37 @@ const SITE_ACTIONS: ViewAction[] = [
       const leaf = await plugin.activateHtmlLeaf();
       await leaf.goViewFile(d.tFile);
     },
-  },
+  
+    },
   { 
     step: 6,
     icon: 'hammer', 
     tooltip: 'Copy Files to Temp + Pass via EJS to Staging', 
     run: buildSite
-  },
+  
+    },
   { 
     step: 7,
     icon: 'binoculars', 
     tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
     run: openLocalStagingSiteInBrowser
-  },
+  
+    },
   { 
     step: 8,
     icon: 'rocket', 
     tooltip: 'Copy Files from Staging to Public', 
     run: deploySite,
     danger: true
-  },
+  
+    },
   { 
     step: 9,
     icon: 'binoculars', 
     tooltip: 'Open Public Site in Browser, i.e. /var/www/site-slug/public_html/index.html', 
     run: openLocalPublicSiteInBrowser
-  },
+  
+    },
   { 
     step: 10,
     icon: 'globe', 
@@ -246,8 +297,8 @@ async function deploySite(app: App, d: DFile): Promise<void> {
     new Notice('Deploy aborted: staging and public folders must not overlap.');
     return;
   }
-  if (!fs.existsSync(staging) || (await fs.promises.readdir(staging)).length === 0) {
-    new Notice('Deploy aborted: staging is missing or empty (build first).');
+  if (isUnsafeFolder(staging, vaultRoot)) {
+    new Notice(`Deploy aborted: refusing to empty unsafe staging folder ${staging}`);
     return;
   }
 
@@ -256,7 +307,8 @@ async function deploySite(app: App, d: DFile): Promise<void> {
     await emptyFolder(pub);
     await fs.promises.cp(staging, pub, { recursive: true });
     await chgrpRecursive(pub, 'www-data');
-    new Notice(`Deployed ${d.basename} to ${pub}`);
+    await emptyFolder(staging);
+    new Notice(`Deployed ${d.basename} to ${pub}; staging cleared.`);
   } catch (err) {
     console.error('MemPal: deploy failed', err);
     new Notice('Deploy failed (see console).');
@@ -276,7 +328,9 @@ export class MemPalSettingsTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  /** One inline row: icon preview, icon name, tooltip, note picker, color picker + hex, clear. */
+  /** One inline row: icon preview, 
+      icon name, 
+        tooltip, note picker, color picker + hex, clear. */
   private renderRibbonRow(setting: Setting, item: RibbonItem) {
     const save = () => this.plugin.saveAndRebuildRibbon();
     setting.settingEl.addClass('mempal-ribbon-row');
@@ -712,7 +766,8 @@ export class MemPalSettingsTab extends PluginSettingTab {
             const items = this.plugin.settings.ribbonItems;
             let n = items.length + 1;
             while (items.some((i) => i.tooltip === `New icon ${n}`)) n++;
-            items.push({ tooltip: `New icon ${n}`, icon: 'file-text', file: '', color: '' });
+            items.push({ tooltip: `New icon ${n}`, 
+      icon: 'file-text', file: '', color: '' });
             await saveSettings(this.plugin);
             this.update();
             this.plugin.rebuildExpandedRibbon();

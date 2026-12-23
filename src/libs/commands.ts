@@ -114,10 +114,6 @@ export function registerCommands(plugin: any) {
     },
   });
 
-  plugin.addCommand({ 
-    id: 'pdf-spike', 
-    name: 'PDF spike (temporary)', callback: () => spikePdf() });
-
   plugin.addCommand({
     id: 'random-hex-string',
     name: 'Get Random Hex String',

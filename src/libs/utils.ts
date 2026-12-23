@@ -201,6 +201,12 @@ export async function openMdFile(app: App, d: DFile): Promise<void> {
   }
 }
 
+/** Init both the view folder (in the vault) and the output folders (on the server). */
+export async function initViewAndOutput(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
+  await initViewFolder(app, d, settings);
+  await initOutputFolder(app, d, settings);
+}
+
 /* Creates <viewsRootFolder>/<slug>/ by copying the global scaffold folder into it.
  * Files that already exist are left untouched.
  */
@@ -353,13 +359,17 @@ export function registerFolderLinkOpener(plugin: Plugin) {
 /** Job Creation  **/
 /*******************/
 
-export function openPdfFolder(app: App, d: DFile, settings: MemPalSettings): void {
-  openPathInNativeApp(getViewPaths(app, settings, d).pdf);
+export function openPdfFolder(_app: App, d: DFile): void {
+  const folder = String(d.fm.pdfFolder ?? '').trim();
+  if (!folder) { new Notice(`${d.basename}: pdfFolder is not set.`); return; }
+  openPathInNativeApp(folder);
   new Notice(`Open ${d.basename} PDF folder in System Explorer`);
 }
 
-export function openEpubFolder(app: App, d: DFile, settings: MemPalSettings): void {
-  openPathInNativeApp(getViewPaths(app, settings, d).epub);
+export function openEpubFolder(_app: App, d: DFile): void {
+  const folder = String(d.fm.epubFolder ?? '').trim();
+  if (!folder) { new Notice(`${d.basename}: epubFolder is not set.`); return; }
+  openPathInNativeApp(folder);
   new Notice(`Open ${d.basename} EPUB folder in System Explorer`);
 }
 
@@ -383,52 +393,60 @@ async function chmodSiteRecursive(target: string): Promise<void> {
   }
 }
 
+/** Frontmatter properties that name a view's server-side output folders. */
+const OUTPUT_FOLDER_PROPS = ['stagingFolder', 'publicFolder', 'pdfFolder', 'epubFolder'];
 
-/* Creates the site's server folders (e.g. /var/www/<slug>/{public_html,logs,staging}) by copying
- * the global starterSite scaffold into them. The site root is the parent of the site note's
- * stagingFolder and publicFolder properties. Existing files are left untouched.
+/** Name of the global scaffold folder copied into a view's server root. */
+const STARTER_OUTPUT = 'starterOutput';
+
+/* Creates a view's server folders (e.g. /var/www/<slug>/{public_html,public_pdf,public_epub,logs,staging})
+ * by copying the global starterOutput scaffold into their shared parent. Works for sites
+ * and jobs. Existing files are left untouched.
  */
-export async function initSiteFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
-  const staging = String(d.fm.stagingFolder ?? '').trim();
-  const pub = String(d.fm.publicFolder ?? '').trim();
-  if (!path.isAbsolute(staging) || !path.isAbsolute(pub)) {
-    new Notice(`Cannot init ${d.basename}: stagingFolder and publicFolder must be absolute paths.`);
+export async function initOutputFolder(app: App, d: DFile, settings: MemPalSettings): Promise<void> {
+  const folders = OUTPUT_FOLDER_PROPS.map((p) => String(d.fm[p] ?? '').trim()).filter(Boolean);
+  if (!folders.length || !folders.every((f) => path.isAbsolute(f))) {
+    new Notice(`Cannot init ${d.basename}: its output folders must be set as absolute paths.`);
     return;
   }
 
-  const siteRoot = path.resolve(path.dirname(staging));
-  if (siteRoot !== path.resolve(path.dirname(pub))) {
-    new Notice(`Cannot init ${d.basename}: stagingFolder and publicFolder must share the same parent folder.`);
+
+  const roots = new Set(folders.map((f) => path.resolve(path.dirname(f))));
+  const [siteRoot] = [...roots];
+  if (roots.size !== 1 || !siteRoot) {
+    new Notice(`Cannot init ${d.basename}: its output folders must share the same parent folder.`);
     return;
   }
   if (isUnsafeFolder(siteRoot, getVaultRoot(app))) {
-    new Notice(`Cannot init ${d.basename}: refusing unsafe site folder ${siteRoot}`);
+    new Notice(`Cannot init ${d.basename}: refusing unsafe output folder ${siteRoot}`);
     return;
   }
 
-  const source = path.join(getGlobalFolder(app, settings), 'starterSite');
+
+  const source = path.join(getGlobalFolder(app, settings), STARTER_OUTPUT);
   if (!fs.existsSync(source)) {
-    new Notice(`Cannot init ${d.basename}: starterSite folder not found at ${source}`);
+    new Notice(`Cannot init ${d.basename}: ${STARTER_OUTPUT} folder not found at ${source}`);
     return;
   }
+
 
   const existed = fs.existsSync(siteRoot);
   try {
     await fs.promises.cp(source, siteRoot, { recursive: true, force: false, errorOnExist: false });
-    // make sure the two folders the build needs exist even if the scaffold lacks them
-    await fs.promises.mkdir(staging, { recursive: true });
-    await fs.promises.mkdir(pub, { recursive: true });
+    // make sure every folder the view names exists even if the scaffold lacks it
+    for (const f of folders) await fs.promises.mkdir(f, { recursive: true });
   } catch (err) {
     console.error(`MemPal: failed to create ${siteRoot}`, err);
     new Notice(`Failed to create ${siteRoot} (see console). Check that you can write to ${path.dirname(siteRoot)}.`);
     return;
   }
 
+
   // the group change only works if the user belongs to www-data
   try {
     await chgrpRecursive(siteRoot, 'www-data');
     await chmodSiteRecursive(siteRoot);
-    new Notice(existed ? `Filled in missing site folders for ${d.basename}.` : `Created site folders for ${d.basename}.`);
+    new Notice(existed ? `Filled in missing output folders for ${d.basename}.` : `Created output folders for ${d.basename}.`);
   } catch (err) {
     console.error(`MemPal: created ${siteRoot} but could not set group/permissions`, err);
     new Notice(`Created ${siteRoot}, but setting www-data group and permissions failed (see console).`);

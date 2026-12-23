@@ -7,10 +7,11 @@
  * See the LICENSE file in the repository root.
 */
 
-import { Plugin, TAbstractFile, TFile } from 'obsidian';
+import { App, Plugin, TAbstractFile, TFile } from 'obsidian';
 import { resolveQuery } from './queries.js';
 import { DFile, QueryDef } from './types.js';
 import { FrontmatterIndex } from './index.js';
+import { linkForm } from './utils.js';
 
 /** Owns the frontmatter index, wires its events to a host plugin, and runs queries. */
 export class QueryEngine {
@@ -73,21 +74,7 @@ export class QueryEngine {
    * @param query - A library query name or a full query definition.
    */
   getDFilesFromQuery(query: string | QueryDef): DFile[] {
-    return this.getTFilesFromQuery(query).map(f => this.getDFileFromTFile(f));
-  }
-
-  /**
-   * Wraps a TFile in a DFile using the current metadata cache. Body is left empty.
-   * @param tFile - The vault file.
-   */
-  getDFileFromTFile(tFile: TFile): DFile {
-    return {
-      tFile,
-      path: tFile.path,
-      basename: tFile.basename,
-      fm: this.plugin.app.metadataCache.getFileCache(tFile)?.frontmatter ?? {},
-      body: '',
-    };
+    return this.getTFilesFromQuery(query).map((f) => getDFileFromTFile(f));
   }
 
   /**
@@ -100,13 +87,10 @@ export class QueryEngine {
 }
 
 let engine: QueryEngine | null = null;
+let appRef: App | null = null;
 
-/**
- * Creates the engine for a plugin and starts its event wiring. Call once in `onload`.
- * @param plugin - The host plugin.
- * @returns The engine.
- */
 export function initSearch(plugin: Plugin): QueryEngine {
+  appRef = plugin.app;
   engine = new QueryEngine(plugin);
   engine.register();
   return engine;
@@ -134,4 +118,28 @@ export function getTFilesFromQuery(query: string | QueryDef): TFile[] {
  */
 export function getTFileFromBasename(basename: string): TFile | null {
   return engine ? engine.getTFileFromBasename(basename) : null;
+}
+
+/**
+ * Wraps a TFile in a DFile using the current metadata cache. Body is left empty.
+ * @param tFile - The vault file.
+ */
+export function getDFileFromTFile(tFile: TFile): DFile {
+  return {
+    tFile,
+    path: tFile.path,
+    basename: tFile.basename,
+    fm: appRef?.metadataCache.getFileCache(tFile)?.frontmatter ?? {},
+    body: '',
+  };
+}
+
+/**
+ * Looks up a file by basename or wikilink (`[[Note|Alias]]`) and wraps it in a DFile.
+ * @param name - A basename or a wikilink value.
+ * @returns The DFile, or null if no file matches.
+ */
+export function getDFileFromBasename(name: string): DFile | null {
+  const file = getTFileFromBasename(linkForm(name));
+  return file ? getDFileFromTFile(file) : null;
 }

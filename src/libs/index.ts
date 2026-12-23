@@ -95,7 +95,7 @@ export class FrontmatterIndex {
     this.all.clear();
     this.byBasename.clear();
     for (const file of this.app.vault.getMarkdownFiles()) {
-      this.byBasename.set(file.basename.toLowerCase(), file);
+      this.byBasename.set(normalize(file.basename), file);
       this.indexFile(file);
     }
   }
@@ -113,9 +113,9 @@ export class FrontmatterIndex {
    * Adds a file to the basename map.
    * @param file - The file to register.
    */
-  registerBasename(file: TFile): void {
-    this.byBasename.set(file.basename.toLowerCase(), file);
-  }
+    registerBasename(file: TFile): void {
+      this.byBasename.set(normalize(file.basename), file);
+    }
 
   /**
    * Updates the basename map and re-indexes a renamed file.
@@ -123,7 +123,7 @@ export class FrontmatterIndex {
    * @param oldPath - The file's previous path.
    */
   handleRename(file: TFile, oldPath: string): void {
-    const oldName = (oldPath.split('/').pop() ?? '').replace(/\.md$/i, '').toLowerCase();
+    const oldName = normalize((oldPath.split('/').pop() ?? '').replace(/\.md$/i, ''));
     if (this.byBasename.get(oldName) === file) this.byBasename.delete(oldName);
     this.registerBasename(file);
     this.indexFile(file);
@@ -134,7 +134,7 @@ export class FrontmatterIndex {
    * @param file - The deleted file.
    */
   handleDelete(file: TFile): void {
-    const name = file.basename.toLowerCase();
+    const name = normalize(file.basename);
     if (this.byBasename.get(name) === file) this.byBasename.delete(name);
     this.removeFile(file);
   }

@@ -137,13 +137,13 @@ const PANDOC_ACTIONS: SiteAction[] = [
     step: 6,
     icon: 'hammer', 
     tooltip: 'Build the project into the staging folder', 
-    run: buildPandoc
+    run: openViewFolder
   },
   { 
     step: 7,
     icon: 'sticky-note', 
     tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
-    run: openBuiltPandoc
+    run: openViewFolder
   },
 ]
 

@@ -15,6 +15,8 @@ import {
   getFrontMatterInfo, 
   getLinkpath, 
   MarkdownRenderer,
+  parseLinktext,
+  resolveSubpath,
   TFile
 } from 'obsidian';
 
@@ -222,9 +224,58 @@ export function buildRenderData(
   };
 }
 
-/** Placeholder for non-image embeds (![[note]]): returns the text it was given. */
-export function renderEmbed(text: string): string {
-  return text;
+function escHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/**
+ * Renders a non-image embed (![[note]], ![[note#Heading]], ![[note#^block]]) to an HTML string.
+ * The note, heading section or block is rendered through `render`, wrapped in
+ * <div class="embed <slug>-embed"> with a title <div class="embed-title <slug>-embed-title">.
+ * The slug is the note's `slug` property, or its slugified name. `chain` holds the notes already
+ * being embedded; a repeat stops with an error. Any failure returns an error element and warns.
+ */
+export async function renderEmbed(
+  app: App,
+  link: string,
+  sourcePath: string,
+  chain: string[],
+  stripEmojis: boolean | undefined,
+  render: (text: string, sourcePath: string, chain: string[]) => Promise<string>,
+): Promise<string> {
+  const fail = (reason: string): string => {
+    console.warn(`MemPal: embed ![[${link}]] in ${sourcePath}: ${reason}`);
+    return `<div class="embed embed-error">Embed error: ![[${escHtml(link)}]] ${escHtml(reason)}</div>`;
+  };
+
+  const { path: linkPath, subpath } = parseLinktext(link.split('|')[0] ?? '');
+  const file = linkPath
+    ? app.metadataCache.getFirstLinkpathDest(linkPath, sourcePath)
+    : app.vault.getFileByPath(sourcePath);
+  if (!file) return fail('not found');
+  if (file.extension.toLowerCase() !== 'md') return fail(`unsupported embed type .${file.extension}`);
+  if (chain.includes(file.path)) return fail('is circular');
+
+  const raw = await app.vault.cachedRead(file);
+  let text = raw;
+  if (subpath) {
+    const cache = app.metadataCache.getFileCache(file);
+    const sub = cache ? resolveSubpath(cache, subpath) : null;
+    if (!sub) return fail(`section "${subpath}" not found`);
+    text = raw.slice(sub.start.offset, sub.end?.offset ?? raw.length);
+  }
+
+  const body = await render(text, file.path, [...chain, file.path]);
+
+  const fmSlug = app.metadataCache.getFileCache(file)?.frontmatter?.slug;
+  const slug = (typeof fmSlug === 'string' && fmSlug.trim() ? fmSlug.trim() : slugifyHeading(file.basename))
+    .toLowerCase().replace(/[^\w-]+/g, '-') || 'note';
+  const name = displayName(file.basename);
+  const title = escHtml(stripEmojis ? stripEmoji(name) : name);
+
+  return `<div class="embed ${slug}-embed">` +
+    `<div class="embed-title ${slug}-embed-title">${title}</div>` +
+    `${body}</div>`;
 }
 
 /**
@@ -236,7 +287,9 @@ export function makeMarkdown(ctx: MdContext) {
   const { app, component, mode, page, destMap, imageUrl, stripEmojis, combined } = ctx;
   const usedIds = new Set<string>();
 
-  return async function md(src: string | DFile, sourcePath = page.path): Promise<string> {
+  return async function md( src: string | DFile, 
+                            sourcePath = page.path,
+                            chain: string[] = [typeof src === 'string' ? sourcePath : src.path]): Promise<string> {
     const raw = typeof src === 'string'
       ? src
       : src.body || (src.tFile ? await app.vault.cachedRead(src.tFile) : '');
@@ -290,7 +343,11 @@ export function makeMarkdown(ctx: MdContext) {
         }
         span.replaceWith(img);
       } else {
-        span.replaceWith(renderEmbed(`![[${link}]]`));
+        const html = await renderEmbed(app, link, sourcePath, chain, stripEmojis,
+          (text, from, next) => md(text, from, next));
+        const tpl = document.createElement('template');
+        tpl.innerHTML = html;
+        span.replaceWith(tpl.content);
       }
     }
     return el.innerHTML.replace(/ data-mempal-src=/g, ' src=');

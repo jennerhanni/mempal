@@ -142,4 +142,6 @@ export interface MdContext {
   stripEmojis?: boolean;
   /** Render all pages into one document: internal links become #anchors instead of <name>.html. */
   combined?: boolean;
+    /** Settings, needed for citation templates. Omit to leave [@key] text untouched. */
+  settings?: MemPalSettings;
 }

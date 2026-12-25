@@ -71,8 +71,8 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
   }
 
   // 2b. create the site's server folders from starterOutput if they don't exist yet
-  const publicFolder = String(d.fm.publicFolder ?? '').trim();
-  if (!fs.existsSync(resolvedStaging) || (publicFolder && !fs.existsSync(publicFolder))) {
+  const htmlFolder = String(d.fm.htmlFolder ?? '').trim();
+  if (!fs.existsSync(resolvedStaging) || (htmlFolder && !fs.existsSync(htmlFolder))) {
     await initOutputFolder(app, d, settings);
     if (!fs.existsSync(resolvedStaging)) {
       new Notice(`Build aborted: could not create site folders for ${d.basename}.`);
@@ -126,7 +126,8 @@ export async function buildSite(app: App, d: DFile, settings: MemPalSettings): P
 
     try {
       const md = makeMarkdown({
-        app, component: comp, mode: 'build', page: f, destMap, imageUrl: mediaUrl, stripEmojis: settings.stripEmojis
+        app, component: comp, mode: 'build', page: f, destMap, imageUrl: mediaUrl,
+        stripEmojis: settings.stripEmojis, settings,
       });
       const html = await ejs.renderFile(
         layout.layoutPath,

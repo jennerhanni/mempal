@@ -24,6 +24,7 @@ import type { DFile, MemPalSettings } from './types.js';
 import { resolveQuery } from './queries.js';
 import { getDFilesFromQuery, getDFileFromBasename } from './search.js';
 import { flatten, getEntryFile, makeLink } from './utils.js';
+import { makeCitations } from './citations.js';
 
 import { 
   absolutizeCssUrls,
@@ -220,6 +221,7 @@ export function buildRenderData(
         };
         return Array.isArray(v) ? v.flat(Infinity).map(one) : one(v);
       },
+      endnotes: md.endnotes,
     }
   };
 }
@@ -284,12 +286,16 @@ export async function renderEmbed(
  * Create one per page so heading ids stay unique across calls.
  */
 export function makeMarkdown(ctx: MdContext) {
-  const { app, component, mode, page, destMap, imageUrl, stripEmojis, combined } = ctx;
+  const { app, component, mode, page, destMap, imageUrl, stripEmojis, combined, settings } = ctx;
   const usedIds = new Set<string>();
+  const citations = settings ? makeCitations(app, settings) : null;
 
-  return async function md( src: string | DFile, 
-                            sourcePath = page.path,
-                            chain: string[] = [typeof src === 'string' ? sourcePath : src.path]): Promise<string> {
+
+  async function md(
+    src: string | DFile,
+    sourcePath = page.path,
+    chain: string[] = [typeof src === 'string' ? sourcePath : src.path],
+  ): Promise<string> {
     const raw = typeof src === 'string'
       ? src
       : src.body || (src.tFile ? await app.vault.cachedRead(src.tFile) : '');
@@ -350,8 +356,13 @@ export function makeMarkdown(ctx: MdContext) {
         span.replaceWith(tpl.content);
       }
     }
+
+    if (citations && chain.length <= 1) await citations.apply(el);
+
     return el.innerHTML.replace(/ data-mempal-src=/g, ' src=');
-  };
+  }
+
+  return Object.assign(md, { endnotes: () => citations?.endnotes() ?? '' });
 }
 
 /**

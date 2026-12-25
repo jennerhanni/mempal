@@ -144,7 +144,7 @@ const JOB_ACTIONS: ViewAction[] = [
   },
   {
     step: 6, 
-    icon: 'printer', 
+    icon: 'folder-open', 
     tooltip: 'Open PDF Folder in System Explorer', 
     run: openPdfFolder 
   },
@@ -156,7 +156,7 @@ const JOB_ACTIONS: ViewAction[] = [
   },
   {
     step: 8, 
-    icon: 'library', 
+    icon: 'folder-open', 
     tooltip: 'Open EPUB Folder in System Explorer', 
     run: openEpubFolder 
   },
@@ -221,9 +221,16 @@ const SITE_ACTIONS: ViewAction[] = [
     tooltip: 'Open Staging Site in Browser, i.e. /var/www/site-slug/staging/index.html', 
     run: openLocalStagingSiteInBrowser
   
-    },
+  },
   { 
     step: 8,
+    icon: 'folder-open', 
+    tooltip: 'Open Staging Folder in System Explorer', 
+    run: openStagingFolder
+  
+  },
+  { 
+    step: 9,
     icon: 'rocket', 
     tooltip: 'Copy Files from Staging to Public', 
     run: deploySite,
@@ -231,14 +238,14 @@ const SITE_ACTIONS: ViewAction[] = [
   
     },
   { 
-    step: 9,
+    step: 10,
     icon: 'binoculars', 
     tooltip: 'Open Public Site in Browser, i.e. /var/www/site-slug/public_html/index.html', 
     run: openLocalPublicSiteInBrowser
   
     },
   { 
-    step: 10,
+    step: 11,
     icon: 'globe', 
     tooltip: 'Open Destination URL in Browser', 
     run: openDestinationUrlInBrowser 
@@ -258,6 +265,12 @@ function openProjectFolder(_app: App, d: DFile, settings: MemPalSettings): void 
   new Notice(`Open ${d.basename} Project Folder in System Explorer`);
 }
 
+/** Open the site's staging folder (absolute path) in the system explorer. */
+export function openStagingFolder(_app: App, d: DFile): void {
+  openPathInNativeApp(String(d.fm.stagingFolder ?? '').trim());
+  new Notice(`Open ${d.basename} Staging Folder in System Explorer`);
+}
+
 /** Open the staging build's index.html in the browser. */
 function openLocalStagingSiteInBrowser(_app: App, d: DFile): void {
   openHtmlFileInBrowser(`${String(d.fm.stagingFolder ?? '').trim()}/index.html`);
@@ -266,7 +279,7 @@ function openLocalStagingSiteInBrowser(_app: App, d: DFile): void {
 
 /** Open the public build's index.html in the browser. */
 function openLocalPublicSiteInBrowser(_app: App, d: DFile): void {
-  openHtmlFileInBrowser(`${String(d.fm.publicFolder ?? '').trim()}/index.html`);
+  openHtmlFileInBrowser(`${String(d.fm.htmlFolder ?? '').trim()}/index.html`);
   new Notice(`Open ${d.basename} public in browser`);
 }
 
@@ -279,15 +292,15 @@ function openDestinationUrlInBrowser(_app: App, d: DFile): void {
 /** Copy the staging build into the public folder, replacing its contents. */
 async function deploySite(app: App, d: DFile): Promise<void> {
   const stagingFolder = String(d.fm.stagingFolder ?? '').trim();
-  const publicFolder = String(d.fm.publicFolder ?? '').trim();
-  if (!stagingFolder || !publicFolder) {
-    new Notice('Deploy aborted: stagingFolder or publicFolder is not set.');
+  const htmlFolder = String(d.fm.htmlFolder ?? '').trim();
+  if (!stagingFolder || !htmlFolder) {
+    new Notice('Deploy aborted: stagingFolder or htmlFolder is not set.');
     return;
   }
 
   const vaultRoot = (app.vault.adapter as FileSystemAdapter).getBasePath();
   const staging = path.resolve(stagingFolder);
-  const pub = path.resolve(publicFolder);
+  const pub = path.resolve(htmlFolder);
 
   if (isUnsafeFolder(pub, vaultRoot)) {
     new Notice(`Deploy aborted: refusing to empty unsafe public folder ${pub}`);
@@ -897,8 +910,8 @@ export class MemPalSettingsTab extends PluginSettingTab {
       },
       {
         type: 'list',
-        heading: 'Manage Pandoc Projects',
-        emptyState: 'No pandoc projects yet.',
+        heading: 'Manage Jobs',
+        emptyState: 'No jobs yet.',
         items: this.viewRows('views-jobs', JOB_ACTIONS)        
       }
     ];

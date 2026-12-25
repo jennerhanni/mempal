@@ -17,6 +17,8 @@ import type { DFile, MemPalSettings } from './types.js';
 import { copyViewAssets, linkMedia, makeAssetScanner, warnMissingFonts } from './build-common.js';
 import { splitSections, writeEpub, xhtmlError } from './epub.js';
 import { printHtmlToPdf } from './pdf.js';
+import { loadBody } from './render.js';
+import { slugifyHeading, stripEmoji } from './utils.js';
 
 import {
   buildRenderData,
@@ -44,6 +46,7 @@ import {
  */
 export async function buildJob(
   app: App, d: DFile, settings: MemPalSettings, format: 'pdf' | 'epub',
+  opts: { files?: DFile[]; outBase?: string } = {},
 ): Promise<void> {
   // 0. vars and guards
   const slug = String(d.fm.slug ?? '').trim();
@@ -78,7 +81,7 @@ export async function buildJob(
   }
 
   // 1. collect the chapters, in print order
-  const files = await getJobFiles(app, d);
+  const files = opts.files ?? await getJobFiles(app, d);
   if (files.length === 0) {
     new Notice(`${d.basename}: "contains" has no files; nothing to build.`);
     return;
@@ -109,7 +112,7 @@ export async function buildJob(
 
     const md = makeMarkdown({
       app, component: comp, mode: 'build', page: d, destMap,
-      imageUrl: mediaUrl, stripEmojis: settings.stripEmojis, combined: true,
+      imageUrl: mediaUrl, stripEmojis: settings.stripEmojis, settings, combined: true,
     });
     const data = {
       ...buildRenderData(app, settings, d, d, files, destMap, md, 'build', mediaUrl, helpers, true),
@@ -125,7 +128,7 @@ export async function buildJob(
     await linkMedia(app, registry, staging);
 
     // 5. make the finished file inside staging
-    const outName = `${slug}.${format}`;
+    const outName = `${opts.outBase ?? slug}.${format}`;
     const outPath = path.join(staging, outName);
 
     if (format === 'pdf') {
@@ -164,4 +167,14 @@ export async function buildJob(
   } finally {
     comp.unload();
   }
+}
+
+/** Exports one note as a PDF or EPUB through a job's templates and folders: <job slug>-<page slug>.<format>. */
+export async function buildPage(
+  app: App, page: DFile, job: DFile, settings: MemPalSettings, format: 'pdf' | 'epub',
+): Promise<void> {
+  await loadBody(app, page);
+  const pageSlug = slugifyHeading(stripEmoji(page.basename)) || 'page';
+  const jobSlug = String(job.fm.slug ?? '').trim();
+  await buildJob(app, job, settings, format, { files: [page], outBase: `${jobSlug}-${pageSlug}` });
 }

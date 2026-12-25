@@ -15,11 +15,14 @@ export class ViewPickerModal extends FuzzySuggestModal<DFile> {
   private views: DFile[];
   private onPick: (d: DFile) => void | Promise<void>;
 
-  constructor(app: App, views: DFile[], onPick: (d: DFile) => void | Promise<void>) {
+  constructor(
+    app: App, views: DFile[], onPick: (d: DFile) => void | Promise<void>,
+    placeholder = 'Open view...',
+  ) {
     super(app);
     this.views = views;
     this.onPick = onPick;
-    this.setPlaceholder('Open view...');
+    this.setPlaceholder(placeholder);
   }
 
   getItems(): DFile[] {

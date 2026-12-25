@@ -15,14 +15,15 @@ import {
   WorkspaceLeaf
 } from 'obsidian';
 
-import { openSettings } from './settings.js';
 import { ExampleModal } from '../modals/example.js'
 import { ViewPickerModal } from '../modals/view-picker.js';
-import { getDFilesFromQuery } from './search.js';
+import { ChoiceModal } from '../modals/choice.js';
+import { buildJob, buildPage } from './jobs.js';
+import { getDFileFromBasename, getDFilesFromQuery } from './search.js';
 import { buildSite } from './sites.js';
-import { hexIdArray } from './utils.js';
+import { openSettings, openStagingFolder } from './settings.js';
+import { hexIdArray, openPdfFolder, openEpubFolder } from './utils.js';
 import { MemPalHtmlLeaf } from '../leafs/mempal-html-leaf.js';
-import { spikePdf } from './pdf-spike.js';
 
 /**
  * Registers all MemPal commands with the Obsidian command palette.
@@ -35,6 +36,24 @@ import { spikePdf } from './pdf-spike.js';
  */
 
 export function registerCommands(plugin: any) {
+
+  const folderCommands = [
+    { id: 'open-site-folder', name: 'Open Site Folder', query: 'views-sites', run: openStagingFolder, prompt: 'Open staging folder for site...' },
+    { id: 'open-pdf-folder',  name: 'Open PDF Folder',  query: 'views-jobs',  run: openPdfFolder,     prompt: 'Open PDF folder for job...' },
+    { id: 'open-epub-folder', name: 'Open EPUB Folder', query: 'views-jobs',  run: openEpubFolder,    prompt: 'Open EPUB folder for job...' },
+  ];
+
+  for (const c of folderCommands) {
+    plugin.addCommand({
+      id: c.id,
+      name: c.name,
+      callback: () => {
+        new ViewPickerModal(plugin.app, getDFilesFromQuery(c.query), (d) => {
+          c.run(plugin.app, d);
+        }, c.prompt).open();
+      }
+    });
+  }
 
   // Open a simple modal
   plugin.addCommand({
@@ -61,15 +80,55 @@ export function registerCommands(plugin: any) {
     callback: () => plugin.activateHtmlLeaf(),
   });
 
-  // Build a view's site into staging
+  // Build a site into its stagingFolder
   plugin.addCommand({
-    id: 'build-view',
-    name: 'Build View',
+    id: 'build-site',
+    name: 'Build Site',
     callback: () => {
-      const views = getDFilesFromQuery('all-views');
-      new ViewPickerModal(plugin.app, views, async (d) => {
+      new ViewPickerModal(plugin.app, getDFilesFromQuery('views-sites'), async (d) => {
         await buildSite(plugin.app, d, plugin.settings);
-      }).open();
+      }, 'Build site...').open();
+    },
+  });
+
+  // Build a job's PDF into its pdfFolder
+  plugin.addCommand({
+    id: 'build-pdf',
+    name: 'Build PDF',
+    callback: () => {
+      new ViewPickerModal(plugin.app, getDFilesFromQuery('views-jobs'), async (d) => {
+        await buildJob(plugin.app, d, plugin.settings, 'pdf');
+      }, 'Build PDF for job...').open();
+    },
+  });
+
+  // Build a job's EPUB into its epubFolder
+  plugin.addCommand({
+    id: 'build-epub',
+    name: 'Build EPUB',
+    callback: () => {
+      new ViewPickerModal(plugin.app, getDFilesFromQuery('views-jobs'), async (d) => {
+        await buildJob(plugin.app, d, plugin.settings, 'epub');
+      }, 'Build EPUB for job...').open();
+    },
+  });
+
+  // Export the current note as PDF or EPUB through a job's templates and folders
+  plugin.addCommand({
+    id: 'build-page',
+    name: 'Build Page',
+    callback: () => {
+      const file = plugin.app.workspace.getActiveFile();
+      const page = file && file.extension === 'md' ? getDFileFromBasename(file.basename) : null;
+      if (!page) {
+        new Notice('Build Page: open a markdown note first.');
+        return;
+      }
+      new ChoiceModal<'pdf' | 'epub'>(plugin.app, ['pdf', 'epub'], (f) => f.toUpperCase(), (format) => {
+        new ViewPickerModal(plugin.app, getDFilesFromQuery('views-jobs'), async (job) => {
+          await buildPage(plugin.app, page, job, plugin.settings, format);
+        }, `Build ${format.toUpperCase()} of ${page.basename} for job...`).open();
+      }, 'Export as...').open();
     },
   });
 

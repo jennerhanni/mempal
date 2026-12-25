@@ -54,10 +54,10 @@ function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-
 /**
  * Splits one rendered document at <!--epub-split title="..."--> markers.
- * Each piece is re-wrapped with the original head and closing tags.
+ * Each piece is re-wrapped with the original head and closing tags, and fragment links
+ * (#id) that point at an id in another piece are rewritten to <file>#id.
  * Any non-blank content before the first marker becomes its own section.
  */
 export function splitSections(rendered: string, fallbackTitle: string): EpubSection[] {
@@ -87,13 +87,34 @@ export function splitSections(rendered: string, fallbackTitle: string): EpubSect
   });
 
 
-  return pieces
+  const sections = pieces
     .filter((p) => p.content.trim())
     .map((p, i) => ({
       title: p.title,
       fileName: `sec-${String(i + 1).padStart(3, '0')}.xhtml`,
       xhtml: toXhtml(head + p.content + tail),
     }));
+
+
+  // which file holds each id; the first definition wins
+  const idFile = new Map<string, string>();
+  for (const s of sections) {
+    for (const m of s.xhtml.matchAll(/\sid="([^"]+)"/g)) {
+      if (m[1] && !idFile.has(m[1])) idFile.set(m[1], s.fileName);
+    }
+  }
+
+
+  // point fragment links at the file that holds the id
+  for (const s of sections) {
+    s.xhtml = s.xhtml.replace(/(\shref=")#([^"]+)"/g, (all, pre: string, id: string) => {
+      const file = idFile.get(id);
+      return file && file !== s.fileName ? `${pre}${file}#${id}"` : all;
+    });
+  }
+
+
+  return sections;
 }
 
 

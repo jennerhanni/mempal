@@ -394,7 +394,7 @@ async function chmodSiteRecursive(target: string): Promise<void> {
 }
 
 /** Frontmatter properties that name a view's server-side output folders. */
-const OUTPUT_FOLDER_PROPS = ['stagingFolder', 'publicFolder', 'pdfFolder', 'epubFolder'];
+const OUTPUT_FOLDER_PROPS = ['stagingFolder', 'htmlFolder', 'pdfFolder', 'epubFolder'];
 
 /** Name of the global scaffold folder copied into a view's server root. */
 const STARTER_OUTPUT = 'starterOutput';

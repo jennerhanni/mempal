@@ -272,7 +272,7 @@ export function openStagingFolder(_app: App, d: DFile): void {
 }
 
 /** Open the staging build's index.html in the browser. */
-function openLocalStagingSiteInBrowser(_app: App, d: DFile): void {
+export function openLocalStagingSiteInBrowser(_app: App, d: DFile): void {
   openHtmlFileInBrowser(`${String(d.fm.stagingFolder ?? '').trim()}/index.html`);
   new Notice(`Open ${d.basename} staging in browser`);
 }

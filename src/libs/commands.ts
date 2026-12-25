@@ -21,8 +21,9 @@ import { ChoiceModal } from '../modals/choice.js';
 import { buildJob, buildPage } from './jobs.js';
 import { getDFileFromBasename, getDFilesFromQuery } from './search.js';
 import { buildSite } from './sites.js';
-import { openSettings, openStagingFolder } from './settings.js';
-import { hexIdArray, openPdfFolder, openEpubFolder } from './utils.js';
+import { openSettings, openStagingFolder, openLocalStagingSiteInBrowser } from './settings.js';
+import { hexIdArray, openPdfFolder, openEpubFolder, openPdfFile, openEpubFile } from './utils.js';
+import type { DFile } from './types.js';
 import { MemPalHtmlLeaf } from '../leafs/mempal-html-leaf.js';
 
 /**
@@ -132,14 +133,30 @@ export function registerCommands(plugin: any) {
     },
   });
 
+  // Open a view: a site in the leaf or the browser, or a job's PDF or EPUB
+  const openTargets: { label: string; job: boolean; run: (d: DFile) => void | Promise<void> }[] = [
+    {
+      label: 'Site (leaf)',
+      job: false,
+      run: async (d) => {
+        const view = await plugin.activateHtmlLeaf();
+        await view.goView(String(d.fm.slug));
+      },
+    },
+    { label: 'Site (browser)', job: false, run: (d) => openLocalStagingSiteInBrowser(plugin.app, d) },
+    { label: 'PDF',            job: true,  run: (d) => openPdfFile(plugin.app, d) },
+    { label: 'EPUB',           job: true,  run: (d) => openEpubFile(plugin.app, d) },
+  ];
+
+
   plugin.addCommand({
     id: 'open-view',
     name: 'Open View',
     callback: () => {
-      const views = getDFilesFromQuery('all-views');
-      new ViewPickerModal(plugin.app, views, async (d) => {
-        const view = await plugin.activateHtmlLeaf();
-        await view.goView(String(d.fm.slug));
+      new ViewPickerModal(plugin.app, getDFilesFromQuery('all-views'), (d) => {
+        const isJob = getDFilesFromQuery('views-jobs').some((j) => j.path === d.path);
+        const targets = openTargets.filter((t) => t.job === isJob);
+        new ChoiceModal(plugin.app, targets, (t) => t.label, (t) => t.run(d), `Open ${d.basename}...`).open();
       }).open();
     },
   });

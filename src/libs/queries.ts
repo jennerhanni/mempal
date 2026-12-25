@@ -33,6 +33,28 @@ export const QUERIES_LIBRARY: Record<string, QueryEntry> = {
     },
     sort: { key: 'title', direction: 'asc' },
   },
+  'views-jobs-sections': {
+    where: {
+      op: 'or',
+      children: [
+        {
+          op: 'and',
+          children: [
+            { property: 'class', op: 'is', value: '🎓 View' },
+            { property: 'classType', op: 'is', value: '🔑 Job' },
+          ],
+        },
+        {
+          op: 'and',
+          children: [
+            { property: 'class', op: 'is', value: '🎓 Entry' },
+            { property: 'classType', op: 'is', value: '🔑 Section' },
+          ],
+        },
+      ],
+    },
+    sort: { key: 'title', direction: 'asc' },
+  },
   'all-views': matchQuery('class', 'is', '🎓 View'),
   'property-match': ({ property = '', op = 'is', value = '' }) =>
     matchQuery(property, op, value),

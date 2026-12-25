@@ -356,7 +356,7 @@ export function registerFolderLinkOpener(plugin: Plugin) {
 }
 
 /*******************/
-/** Job Creation  **/
+/** Jobs          **/
 /*******************/
 
 export function openPdfFolder(_app: App, d: DFile): void {
@@ -373,8 +373,27 @@ export function openEpubFolder(_app: App, d: DFile): void {
   new Notice(`Open ${d.basename} EPUB folder in System Explorer`);
 }
 
+/** Opens <pdfFolder|epubFolder>/<slug>.<ext> in the default app. */
+function openJobFile(d: DFile, prop: 'pdfFolder' | 'epubFolder', ext: 'pdf' | 'epub'): void {
+  const folder = String(d.fm[prop] ?? '').trim();
+  const slug = String(d.fm.slug ?? '').trim();
+  if (!folder || !slug) { new Notice(`${d.basename}: ${prop} or slug is not set.`); return; }
+  openHtmlFileInBrowser(path.join(folder, `${slug}.${ext}`));
+  new Notice(`Open ${d.basename} ${ext.toUpperCase()}`);
+}
+
+
+export function openPdfFile(_app: App, d: DFile): void {
+  openJobFile(d, 'pdfFolder', 'pdf');
+}
+
+
+export function openEpubFile(_app: App, d: DFile): void {
+  openJobFile(d, 'epubFolder', 'epub');
+}
+
 /*******************/
-/** Site Creation **/
+/** Site          **/
 /*******************/
 
 /* Sets directories to 2775 (setgid, so new files inherit the group) and files to 664,

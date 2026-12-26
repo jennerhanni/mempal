@@ -11,7 +11,9 @@ import path from 'path';
 
 import { setIcon } from 'obsidian';
 import type { MemPalHtmlLeaf } from './mempal-html-leaf.js';
-import { getViewPaths,
+import { getDFileFromBasename } from '../libs/search.js';
+import { flatten,
+         getViewPaths,
          getZoteroCollectionUrl,
          hasLink,
          openMdFile,
@@ -79,7 +81,13 @@ export function buildViewHeader(leaf: MemPalHtmlLeaf, parent: HTMLElement): void
     && hasLink(page.fm.class, '🎓 View')
     && hasLink(page.fm.classType, '🔑 Site');
 
-  const zoteroUrl = site ? getZoteroCollectionUrl(site.fm) : '';
+  // prefer the entry file's zoteroLink, falling back to the site's own
+  const entryNames: string[] = [];
+  if (site) flatten(site.fm.entryFile, entryNames);
+  const entry = entryNames[0] ? getDFileFromBasename(entryNames[0]) : undefined;
+  const zoteroUrl = getZoteroCollectionUrl(entry?.fm ?? {})
+    || (site ? getZoteroCollectionUrl(site.fm) : '');
+
   const iconFile = app.vault.getAbstractFileByPath(
     `${settings.globalTemplateFolder}/asset/icons/zotero_16x16x32.png`);
 

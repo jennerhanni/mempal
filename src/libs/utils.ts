@@ -487,10 +487,15 @@ export function isoDate(value: unknown): string {
 /* Zotero collection url **/
 /**************************/
 
-/** Build the Zotero collection URL from a file's zoteroKey, or '' if it has none. */
+/** Zotero collection URL from fm.zoteroLink: a bare key, a zotero:// URL, 
+ * or a [label](zotero://...) link. */
 export function getZoteroCollectionUrl(fm: Record<string, any>): string {
-  const key = String(fm.zoteroLink ?? '').trim();
-  return key ? `zotero://select/library/collections/${key}` : '';
+  const raw = String(fm.zoteroLink ?? '').trim();
+  if (!raw) return '';
+  const linked = /\((zotero:\/\/[^)\s]+)\)/.exec(raw)?.[1];
+  if (linked) return linked;
+  if (/^zotero:\/\//.test(raw)) return raw;
+  return `zotero://select/library/collections/${raw}`;
 }
 
 export const ZOTERO_URL = 'asset/zotero';
